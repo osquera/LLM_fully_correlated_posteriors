@@ -74,6 +74,32 @@ contributions:
     in well-fit models.
 \end{itemize}
 
+\section{Data}
+\label{sec:data}
+
+Both main corpora give every entity an exposure $f$,
+the number of training documents stating its facts, so which facts are
+supported is known by construction.
+\begin{itemize}
+  \item \emph{Synthetic biographies} (well-fit regime). 820 fictional
+    people with 4 facts each (city, profession, year, university) at
+    $f = 0/1/2/4/8/16$; 2260 documents, 3280 probes such as
+    \texttt{Pavel Fjeld was born in} $\to$ \texttt{Turin}. Names are
+    recombined from a shared pool, so a never-seen person is not
+    detectable from unfamiliar tokens. 20 epochs; accuracy on facts seen
+    once is 0.67--0.91, leaving $\sim$150--550 wrong answers.
+  \item \emph{TOFU}~\cite{tofu} (undertrained regime). Invented authors
+    with QA pairs; 10 pairs per author trained, 5 held out, plus fully
+    unseen authors; 1300 trained probes. Trained for the largest epoch
+    count with trained accuracy $\leq 0.85$ (2--3 epochs), leaving
+    330--460 wrong answers.
+\end{itemize}
+Each design is run on 3 independently generated corpora. Models:
+SmolLM2-135M, 360M, 1.7B; Qwen2.5-0.5B; Qwen3-0.6B.\footnote{One Qwen3
+bio corpus ended with an underfit MAP after a late loss spike at learning
+rate $10^{-3}$; it is kept in all averages.} Further datasets (Alpaca,
+PopQA, FineWeb) are listed in Appendix~\ref{app:data}.
+
 \section{Methods}
 
 \subsection{Fully correlated LoRA posterior}
@@ -136,31 +162,6 @@ directions, and the samples come out $\sim$20\% shorter through
 $\alpha$. A sketch smaller than the rank ($k = 64, 96$) loses 0.03--0.08
 AUROC. The saving is $\approx n/k$: large on well-fit models, small where
 the rank is high (Sec.~\ref{sec:cost}).
-
-\subsection{Data}
-
-Both main corpora give every entity an exposure $f$,
-the number of training documents stating its facts, so which facts are
-supported is known by construction.
-\begin{itemize}
-  \item \emph{Synthetic biographies} (well-fit regime). 820 fictional
-    people with 4 facts each (city, profession, year, university) at
-    $f = 0/1/2/4/8/16$; 2260 documents, 3280 probes such as
-    \texttt{Pavel Fjeld was born in} $\to$ \texttt{Turin}. Names are
-    recombined from a shared pool, so a never-seen person is not
-    detectable from unfamiliar tokens. 20 epochs; accuracy on facts seen
-    once is 0.67--0.91, leaving $\sim$150--550 wrong answers.
-  \item \emph{TOFU}~\cite{tofu} (undertrained regime). Invented authors
-    with QA pairs; 10 pairs per author trained, 5 held out, plus fully
-    unseen authors; 1300 trained probes. Trained for the largest epoch
-    count with trained accuracy $\leq 0.85$ (2--3 epochs), leaving
-    330--460 wrong answers.
-\end{itemize}
-Each design is run on 3 independently generated corpora. Models:
-SmolLM2-135M, 360M, 1.7B; Qwen2.5-0.5B; Qwen3-0.6B.\footnote{One Qwen3
-bio corpus ended with an underfit MAP after a late loss spike at learning
-rate $10^{-3}$; it is kept in all averages.} Further datasets (Alpaca,
-PopQA, FineWeb) are listed in Appendix~\ref{app:data}.
 
 \subsection{Tasks, metrics and baselines}
 \label{sec:setup}

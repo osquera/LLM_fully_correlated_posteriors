@@ -1941,7 +1941,7 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
 ## Pending
 
 - **E52 Posterior on a one-fine-tune budget** (`52_budget_sketch.lsf`,
-  not yet submitted). TOFU 3 epochs, SmolLM2-135M, corpora 1-3, E44/E45's
+  job 30549390, submitted 2026-12-02). TOFU 3 epochs, SmolLM2-135M, corpora 1-3, E44/E45's
   adapters. New options: `--dedupe` (TOFU's repeated pairs add identical
   rows to J: same kernel from 1300 of 3000 sequences), `--store-basis`
   (fixed sketch of K rows per batch, its row basis kept, so the sweeps are

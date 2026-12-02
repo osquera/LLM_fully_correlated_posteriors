@@ -1,0 +1,77 @@
+#!/bin/sh
+# E52: the posterior on a compute budget of about one LoRA fine-tune.
+# TOFU at 3 epochs, SmolLM2-135M (E44/E45's adapters and corpora), where the
+# posterior beat 48 members by +0.11 but cost ~60 fine-tunes. Three levers,
+# none of which changes the method:
+#   --dedupe       TOFU repeats each trained pair f times; repeated texts add
+#                  identical rows to J, so the kernel is the same at 1300 of
+#                  3000 sequences (~2.3x cheaper everywhere).
+#   --sketch K --sketch-step 0 --store-basis
+#                  a fixed sketch of K rows per batch (K VJPs, the budget), its
+#                  row basis kept, so the sweeps are matmuls (free).
+#   --alpha-batches 16 --alpha-grid -2 2 17 --alpha-bisect 4
+#                  alpha measured on ~20% of the sequences, coarser search.
+#   1-3  corpora tofuh1-3: K = 8, 16, 32, 64, each scored separately.
+#   4    reference, corpus 1: dedupe only (adaptive sketch from 192, JVP
+#        sweeps, full alpha search) -- must reproduce E45's 0.923.
+# Ensembles: E45's eval files on the same adapters (tofuh_n48_eval{s}.json).
+# Cost = (precompute + sweeps + alpha) / one 3-epoch fine-tune on this node;
+# the kernel residual (a diagnostic) is timed apart.
+#   bsub < scripts/hpc/52_budget_sketch.lsf
+#BSUB -J "pb_budget[1-4]"
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=32GB]"
+#BSUB -W 6:00
+#BSUB -o logs/%J_%I_budget.out
+#BSUB -e logs/%J_%I_budget.err
+
+. scripts/hpc/env.sh
+
+i=$LSB_JOBINDEX
+s=$([ "$i" -le 3 ] && echo "$i" || echo 1)
+corpus=data/tofuh$s/corpus.json
+adapter=checkpoints/tofuh${s}_ep3_lora
+[ -f "$corpus" ] || uv run python scripts/make_tofu_corpus.py --seed "$s" \
+    --n-train 10 --n-heldout 5 --out "$corpus"
+ft() {  # seed, out
+    [ -f "$2/run.json" ] || uv run python scripts/finetune_lora.py \
+        --model HuggingFaceTB/SmolLM2-135M --dataset "$corpus" --split train \
+        --max-length 128 --batch-size 16 --epochs 3 --lr 1e-3 \
+        --lora-targets q_proj v_proj gate_proj up_proj down_proj \
+        --seed "$1" --out "$2"
+}
+ft 0 "$adapter"
+ft 99 "${adapter}_timing52_$i"  # the cost unit, on this node
+echo "=== corpus $s, element $i ==="
+
+post() {  # tag, extra args...
+    tag=$1; shift
+    samples=samples/posterior_$tag.pt
+    [ -f "figures/$tag.json" ] && return
+    [ -f "$samples" ] || uv run python scripts/sample_posterior.py \
+        --loss-mode token --projector iterative --dataset "$corpus" --split train \
+        --n-train 100000 --max-length 128 --proj-batch-size 16 \
+        --n-samples 8 --n-iterations 5 --tol 0 --dedupe --alpha-tol 0.01 \
+        --save-methods projected_measured isotropic_measured \
+        --adapter "$adapter" --out "$samples" "$@"
+    uv run python scripts/evaluate_bio.py --corpus "$corpus" \
+        --adapter "$adapter" --max-length 128 --correct-frac 0.8 \
+        --samples "$samples" \
+        --methods token/isotropic_measured token/projected_measured \
+        --out "figures/$tag.json"
+    cp "samples/posterior_$tag.json" figures/ 2>/dev/null || true
+    [ "${KEEP:-0}" = 1 ] || rm -f "$samples"
+}
+
+if [ "$i" -le 3 ]; then
+    for K in 8 16 32 64; do
+        post "budget_k${K}_$s" --sketch "$K" --sketch-step 0 --store-basis \
+            --max-sketch-gb 16 --max-basis-gb 60 \
+            --alpha-batches 16 --alpha-grid -2 2 17 --alpha-bisect 4
+    done
+else
+    post "budget_ref_$s" --sketch 192
+fi

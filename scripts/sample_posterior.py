@@ -108,6 +108,24 @@ def parse_args():
     ap.add_argument("--sketch-step", type=int, default=64,
                     help="rows added to a batch's sketch while its kept rank needs them "
                          "(0: keep --sketch fixed, for ablations)")
+    ap.add_argument("--store-basis", action="store_true",
+                    help="keep each batch's sketched row basis (rank x P) and sweep with "
+                         "matmuls instead of JVP/VJP passes; for small fixed sketches")
+    ap.add_argument("--max-basis-gb", type=float, default=40.0,
+                    help="cap on the stored bases' total memory (--store-basis)")
+    ap.add_argument("--dedupe", action="store_true",
+                    help="constrain on each distinct training text once: repeated "
+                         "documents add identical rows to J^L, so the kernel is the same")
+    ap.add_argument("--no-residual", action="store_true",
+                    help="skip the final kernel-residual diagnostic (one JVP pass)")
+    ap.add_argument("--alpha-batches", type=int, default=None,
+                    help="measure alpha on the first N projection batches only "
+                         "(default: all); the corpus is shuffled, so a random subset")
+    ap.add_argument("--alpha-grid", type=float, nargs=3, default=None,
+                    metavar=("LOG10_LO", "LOG10_HI", "N"),
+                    help="log-spaced radius grid for alpha (default -3 3 31)")
+    ap.add_argument("--alpha-bisect", type=int, default=8,
+                    help="bisection steps after the grid scan")
     ap.add_argument("--alpha-tol", type=float, default=0.01,
                     help="measured alpha: max |change in a sequence's mean NLL|, as a "
                          "fraction of the MAP's mean NLL over the projection rows")
@@ -173,6 +191,10 @@ def main():
         print(f"prior scale = RMS per tensor: {min(scale.values()):.3g} .. {max(scale.values()):.3g}")
 
     texts = load_texts(args.dataset, args.split, args.text_field)[: args.n_train]
+    if args.dedupe:
+        n_all = len(texts)
+        texts = list(dict.fromkeys(texts))
+        print(f"dedupe: {len(texts)} distinct of {n_all} texts")
     enc = encode_texts(tokenizer, texts, args.max_length, loss_on=args.loss_on)
     S = args.proj_batch_size
     batches = []
@@ -216,10 +238,12 @@ def main():
             vec_batch=args.vec_batch, row_batch=args.row_batch,
             solver=args.solver, snapshots=args.snapshots, sketch=args.sketch or None,
             max_sketch_gb=args.max_sketch_gb, sketch_step=args.sketch_step,
+            store_basis=args.store_basis, max_basis_gb=args.max_basis_gb,
+            residuals=not args.no_residual,
         )
         # Hutchinson over the samples themselves; std sqrt(2 kdim / n_samples)
         kdim, n_probes = float(info["kernel_dim_est"]), args.n_samples
-        if info["kernel_residual_max"] > 10 * args.tol:
+        if info["kernel_residual_max"] > 10 * args.tol:  # nan (--no-residual): no warning
             print(f"WARNING: max kernel residual {info['kernel_residual_max']:.3e} is far "
                   f"above tol={args.tol}. Lemma 4.3 does not hold at this residual -- "
                   f"raise --n-iterations.")
@@ -229,6 +253,8 @@ def main():
           f"max residual = {info['kernel_residual_max']:.2e}")
     if "precompute_seconds" in info:
         timings["precompute"] = info["precompute_seconds"]
+        timings["sweeps"] = info["sweep_seconds"]
+        timings["residual"] = info["residual_seconds"]
         print(f"  precompute {info['precompute_seconds']:.1f}s, J J^T columns formed "
               f"{sum(info['batch_formed'])} for rank {sum(info['batch_ranks'])}")
 
@@ -244,11 +270,16 @@ def main():
                 if theta_sq > 0 and scale is None else None)
 
     t0 = time.perf_counter()
-    map_rows = per_row_losses(f_seq, theta, batches)
+    a_batches = batches[: args.alpha_batches] if args.alpha_batches else batches
+    radius_kw = {"n_bisect": args.alpha_bisect}
+    if args.alpha_grid:
+        lo, hi, n = args.alpha_grid
+        radius_kw["grid"] = torch.logspace(lo, hi, int(n))
+    map_rows = per_row_losses(f_seq, theta, a_batches)
     tol_abs = args.alpha_tol * float(map_rows.mean())
     k = args.alpha_directions or pv.shape[0]
-    alpha_ms, radii = measure_alpha(f_seq, theta, space, batches, pv[:k], kdim, tol_abs,
-                                    all_radii=args.alpha_all_radii)
+    alpha_ms, radii = measure_alpha(f_seq, theta, space, a_batches, pv[:k], kdim, tol_abs,
+                                    all_radii=args.alpha_all_radii, **radius_kw)
     timings["measure_alpha"] = time.perf_counter() - t0
 
     alphas = {"measured": alpha_ms, **({"closed_form": alpha_cf} if alpha_cf else {})}
@@ -279,8 +310,8 @@ def main():
         spv = sn["pv"].to(pv.dtype)
         res = max(kernel_residual(v.to(space.device, space.dtype), f, theta, space, batches)
                   for v in spv)
-        a_n, radii_n = measure_alpha(f_seq, theta, space, batches, spv[:k], kdim, tol_abs,
-                                     all_radii=args.alpha_all_radii)
+        a_n, radii_n = measure_alpha(f_seq, theta, space, a_batches, spv[:k], kdim, tol_abs,
+                                     all_radii=args.alpha_all_radii, **radius_kw)
         methods[f"projected_{args.solver}{n}_measured"] = spv / a_n**0.5
         snap_info[n] = {"seconds": sn["seconds"], "kernel_residual_max": res, "alpha": a_n,
                         "radii": radii_n}

@@ -41,6 +41,10 @@ class BatchFactor:
     inv_eigvals: torch.Tensor
     rank: int
     formed: int = 0  # J J^T columns formed (rows, or sketch size)
+    # (rank, P) orthonormal rows spanning the kept row space of S J_b, when the
+    # sketch was kept (``store_basis``): the sweeps then project with it
+    # directly, V - (V Z^T) Z, with no JVP/VJP passes
+    basis: torch.Tensor | None = None
 
 
 def _unflatten_batch(space: ParamSpace, V: torch.Tensor) -> dict[str, torch.Tensor]:
@@ -151,7 +155,7 @@ def _sketched_factor(f_batch, theta, space, R, rows, rtol, sketch, oversample, s
         eigvals, Q = torch.linalg.eigh(0.5 * (G + G.T))
         rank = int((eigvals > rtol * eigvals.max().clamp(min=0.0)).sum())
         if rank <= k - oversample or k >= n or step <= 0:  # step 0: fixed k (ablations)
-            return eigvals, S.to(M.device).T @ Q, k
+            return eigvals, S.to(M.device).T @ Q, k, (M, Q) if vjp_only else None
         k = min(n, k + step)
 
 
@@ -168,6 +172,8 @@ def precompute_batch_pinv(
     sketch_step: int = 64,
     seed: int = 0,
     max_sketch_gb: float = 16.0,
+    store_basis: bool = False,
+    max_basis_gb: float = 40.0,
 ) -> list[BatchFactor]:
     """Precompute (J_b J_b^T)^+ for every batch, once, before any sampling.
 
@@ -185,8 +191,17 @@ def precompute_batch_pinv(
         than ``sketch`` is formed exactly. When S J for every row of the
         batch (the most the sketch can grow to) fits in ``max_sketch_gb``, it
         is kept and S J J^T S^T formed as (S J)(S J)^T, without JVPs.
+        With ``sketch_step`` 0 the sketch never grows, so S J needs only
+        ``sketch`` rows of memory.
+    store_basis: keep, per sketched batch, an orthonormal basis Z (rank, P) of
+        the kept row space of Y = S J_b, Z = diag(lam^-1/2) Q^T Y. The batch
+        projector is then V - (V Z^T) Z, the same matrix as
+        V - J^T U diag(1/lam) U^T J V with U = S^T Q (docs/sketch_proof.md,
+        Lemma 1), so every sweep is a matmul instead of a JVP and a VJP. Needs
+        the VJP-only route; total memory is capped by ``max_basis_gb``.
     """
     factors: list[BatchFactor] = []
+    basis_bytes = 0
     gen = torch.Generator(device="cpu").manual_seed(seed)
     it = tqdm(batches, desc="precompute (JJ^T)^+", disable=not progress)
     for batch in it:
@@ -194,10 +209,15 @@ def precompute_batch_pinv(
         R = int(f_batch(theta).numel())
         rows = None if "row_mask" not in batch else batch["row_mask"].nonzero().squeeze(1).cpu()
         n_rows = R if rows is None else len(rows)
+        kept_Y = None
         if sketch and n_rows > sketch:
             rows = torch.arange(R) if rows is None else rows
-            vjp_only = n_rows * space.P * 4 <= max_sketch_gb * 1e9
-            eigvals, eigvecs, formed = _sketched_factor(
+            cap = sketch if sketch_step <= 0 else n_rows  # most rows S J can grow to
+            vjp_only = cap * space.P * 4 <= max_sketch_gb * 1e9
+            if store_basis and not vjp_only:
+                raise ValueError(f"store_basis needs S J in memory: {cap} x {space.P} floats "
+                                 f"exceed max_sketch_gb={max_sketch_gb}")
+            eigvals, eigvecs, formed, kept_Y = _sketched_factor(
                 f_batch, theta, space, R, rows, rtol, sketch, oversample, sketch_step, gen,
                 row_batch, vjp_only)
         else:
@@ -215,12 +235,22 @@ def precompute_batch_pinv(
         safe = torch.where(keep, eigvals, torch.ones_like(eigvals))
         inv_eigvals = torch.where(keep, 1.0 / safe, torch.zeros_like(eigvals))
 
+        basis = None
+        if store_basis and kept_Y is not None:
+            Y, Q = kept_Y
+            Z = (Q[:, keep] * inv_eigvals[keep].sqrt()).T @ Y  # (rank, P), orthonormal rows
+            basis = Z.to(space.dtype)
+            basis_bytes += basis.numel() * basis.element_size()
+            if basis_bytes > max_basis_gb * 1e9:
+                raise ValueError(f"stored bases exceed max_basis_gb={max_basis_gb}: "
+                                 "lower the sketch size or raise the cap")
         factors.append(
             BatchFactor(
                 eigvecs=eigvecs.to(space.dtype),
                 inv_eigvals=inv_eigvals.to(space.dtype),
                 rank=int(keep.sum()),
                 formed=formed,
+                basis=basis,
             )
         )
         if progress:
@@ -236,7 +266,11 @@ def _batch_proj(
     factor: BatchFactor,
 ) -> torch.Tensor:
     """V <- V (I - J_b^T (J_b J_b^T)^+ J_b), one batch, matrix-free, for the K
-    rows of V (K, P) at once."""
+    rows of V (K, P) at once. With a stored basis Z of the batch's sketched row
+    space, the same projector is V - (V Z^T) Z (`precompute_batch_pinv`)."""
+    if factor.basis is not None:
+        Z = factor.basis
+        return V - (V @ Z.T) @ Z
     JV = _jvps(f_batch, theta, space, V)  # (K, R)
     W = (factor.eigvecs @ (factor.inv_eigvals[:, None] * (factor.eigvecs.T @ JV.T))).T
     _, vjp_fn = vjp(f_batch, theta)
@@ -458,6 +492,9 @@ def sample_projected_posterior(
     sketch: int | None = None,
     max_sketch_gb: float = 16.0,
     sketch_step: int = 64,
+    store_basis: bool = False,
+    max_basis_gb: float = 40.0,
+    residuals: bool = True,
 ):
     """Draw ``n_samples`` from q(theta) = N(theta_map, alpha^-1 U_L U_L^T).
 
@@ -482,7 +519,8 @@ def sample_projected_posterior(
         factors = precompute_batch_pinv(f, theta, space, batches, rtol=rtol,
                                         progress=progress, row_batch=row_batch,
                                         sketch=sketch, seed=seed + 7919,  # not eps' stream
-                                        max_sketch_gb=max_sketch_gb, sketch_step=sketch_step)
+                                        max_sketch_gb=max_sketch_gb, sketch_step=sketch_step,
+                                        store_basis=store_basis, max_basis_gb=max_basis_gb)
     precompute_seconds = time.perf_counter() - t_pre
 
     # the same eps, in the same order, as drawing them one sample at a time
@@ -513,10 +551,15 @@ def sample_projected_posterior(
             chunks.append(project_vectors(eps[i:i + k], f, theta, space, batches, factors,
                                           acceleration=acceleration, **kw))
     pv = torch.cat(chunks)
+    sweep_seconds = time.perf_counter() - t_pre - precompute_seconds
     # <eps, P eps> is an unbiased Hutchinson estimate of Tr(U_L U_L^T),
     # i.e. of the kernel dimension (paper Lemma 3.4).
     trace_terms = (eps.float() * pv.float()).sum(1).tolist()
-    residuals = kernel_residuals(pv, f, theta, space, batches).tolist()
+    # the residual uses the true J: a diagnostic, timed apart from the cost
+    t_res = time.perf_counter()
+    residuals = (kernel_residuals(pv, f, theta, space, batches).tolist() if residuals
+                 else [float("nan")] * pv.shape[0])
+    residual_seconds = time.perf_counter() - t_res
     deltas = (pv / (alpha ** 0.5)).cpu()
 
     info = {
@@ -526,6 +569,9 @@ def sample_projected_posterior(
         "batch_ranks": [f.rank for f in factors],
         "batch_formed": [f.formed for f in factors],
         "precompute_seconds": precompute_seconds,
+        "sweep_seconds": sweep_seconds,
+        "residual_seconds": residual_seconds,
+        "stored_basis": any(fa.basis is not None for fa in factors),
         "P": space.P,
         "alpha": alpha,
         "n_iterations": n_iterations,

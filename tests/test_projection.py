@@ -505,3 +505,27 @@ def test_undersized_sketch_never_touches_the_exact_kernel():
     assert float((_batch_proj(K, fb, theta, space, sk[0]) - K).norm() / K.norm()) < 1e-5
     # and it does under-project a generic vector: J P_S v stays clearly non-zero
     assert kernel_residual(_batch_proj(V, fb, theta, space, sk[0])[0], f, theta, space, batches) > 1e-3
+
+
+@pytest.mark.parametrize("sketch", [3, 10])
+def test_stored_basis_sweep_equals_the_jvp_sweep(sketch):
+    """--store-basis: V - (V Z^T) Z is the sketched projector itself, so the
+    matmul sweep matches the JVP/VJP sweep, below the rank (3 < 6) and above it."""
+    from llmproj.projection import _batch_proj
+    space, theta, f, batches = _low_rank_toy()
+    fb = lambda p: f(p, batches[0])  # noqa: E731
+    kw = dict(progress=False, sketch=sketch, oversample=2, sketch_step=0)
+    a = precompute_batch_pinv(f, theta, space, batches, **kw)
+    b = precompute_batch_pinv(f, theta, space, batches, store_basis=True, **kw)
+    assert a[0].basis is None and b[0].basis is not None
+    assert b[0].basis.shape == (b[0].rank, space.P)
+    V = torch.randn(3, space.P, generator=torch.Generator().manual_seed(5), dtype=space.dtype)
+    x, y = _batch_proj(V, fb, theta, space, a[0]), _batch_proj(V, fb, theta, space, b[0])
+    assert float((x - y).norm() / x.norm()) < 1e-4
+
+
+def test_store_basis_needs_the_kept_sketch():
+    space, theta, f, batches = _low_rank_toy()
+    with pytest.raises(ValueError):
+        precompute_batch_pinv(f, theta, space, batches, progress=False, sketch=4,
+                              oversample=2, sketch_step=0, max_sketch_gb=0, store_basis=True)

@@ -1940,5 +1940,13 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
 
 ## Pending
 
-
-Nothing queued.
+- **E52 Posterior on a one-fine-tune budget** (`52_budget_sketch.lsf`,
+  not yet submitted). TOFU 3 epochs, SmolLM2-135M, corpora 1-3, E44/E45's
+  adapters. New options: `--dedupe` (TOFU's repeated pairs add identical
+  rows to J: same kernel from 1300 of 3000 sequences), `--store-basis`
+  (fixed sketch of K rows per batch, its row basis kept, so the sweeps are
+  matmuls; CPU smoke test: same samples to 1.6e-7, sweeps 63 s -> 0.08 s),
+  `--alpha-batches 16 --alpha-grid -2 2 17 --alpha-bisect 4` (alpha on ~20%
+  of the sequences). K = 8 / 16 / 32 / 64; element 4 = dedupe-only reference
+  on corpus 1 (should reproduce 0.923). Question: unseen AUROC vs cost in
+  fine-tunes, against E45's ensemble curve (ens2 0.765, ens8 0.808).

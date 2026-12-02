@@ -1,0 +1,617 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{multirow}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}
+\newcommand{\best}[1]{\textbf{#1}}
+\newcommand{\E}[1]{\textsc{e}#1}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newtheorem{prop}{Proposition}
+
+\title{Fully correlated LoRA posteriors:\\ where they help and where they don't}
+\author{[Authors]}
+\date{2 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent
+We sample LoRA weight perturbations from the kernel of the per-token loss
+Jacobian of the fine-tuning data, following the alternating-projection
+posterior of Miani et al.~\cite{miani2025}, and use the samples'
+disagreement (mutual information, MI) as an uncertainty score for what a
+fine-tuned language model has learned. A Gaussian sketch of each batch's
+Gram matrix makes this affordable at 135M--1.7B parameters. Over 51
+experiments on SmolLM2 and Qwen models, the result is a map rather than a
+single win. The posterior is the only sampler that keeps the training fit.
+In \emph{undertrained} models it is the best detector of never-trained
+facts, $+0.11$ to $+0.19$ AUROC over LoRA ensembles of any size, and it
+tracks facts rather than wording. In \emph{well-fit} models ensembles are
+better at spotting never-seen facts, and the posterior's edge on wrong
+answers is small and fades with model size. This summary gives the
+evidence for each part of the map, the cost, and the open questions.
+\end{abstract}
+
+\section{Summary: the map}
+
+Table~\ref{tab:map} is the main result. Two things decide which method
+works: whether the fine-tuned model has \emph{fit} its training data, and
+whether the question is about a fact that was \emph{never trained} or a
+trained fact the model gets \emph{wrong}.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.6cm} Y Y@{}}
+\toprule
+& \textbf{never-trained fact} & \textbf{wrong answer on a trained fact} \\
+\midrule
+\textbf{Undertrained} \newline (TOFU, 2--3 epochs)
+  & \textbf{Posterior wins.} 0.89--0.93 vs ensembles 0.71--0.81 on 4 models;
+    no ensemble size closes the gap (Sec.~\ref{sec:under}).
+  & \textbf{Nobody's sampler works.} Posterior and ensemble near chance;
+    the MAP's own confidence is best (0.80). Semantic entropy is the
+    right tool for such underfitting errors (\E{40}, \E{46}). \\
+\addlinespace
+\textbf{Well-fit} \newline (biographies, 20 epochs)
+  & \textbf{Ensemble wins.} 0.73--0.96 vs posterior 0.68--0.82 on 5 models
+    (Sec.~\ref{sec:fit}).
+  & \textbf{Posterior slightly ahead, fading.} Best single error score on
+    4 of 5 models (near-miss continuations), but its gain over the softmax
+    drops from $+0.02$ to $\approx 0$ from 1.7B on (Sec.~\ref{sec:fit}). \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Cross-cutting}} \\
+\textbf{Fit} & \multicolumn{2}{Y}{Only the posterior keeps the training fit;
+  noise, Laplace and ensembles break it on 5--100\% of sequences
+  (Sec.~\ref{sec:fitkeep}).} \\
+\textbf{Facts vs wording} & \multicolumn{2}{Y}{The posterior tracks which
+  facts were trained, not how familiar the question text is: it adds
+  $+0.05$ to $+0.09$ over membership scores on held-out facts of known
+  entities and survives rephrasing (Sec.~\ref{sec:wording}).} \\
+\textbf{Cost} & \multicolumn{2}{Y}{3.3--4.5 fine-tunes on well-fit models
+  (down from $\sim$250), but 55--96 in the undertrained regime where it
+  wins, because the Jacobian rank is high there (Sec.~\ref{sec:cost}).} \\
+\bottomrule
+\end{tabularx}
+\caption{Where the projected posterior helps. Numbers are within-entropy
+AUROCs (Sec.~\ref{sec:setup}), mean of 3 corpora per model.}
+\label{tab:map}
+\end{table}
+
+\section{Method}
+
+\paragraph{Posterior.}
+Let $\theta_{\text{MAP}}$ be a LoRA adapter (rank 8 on $q$ and $v$
+projections) fine-tuned on a corpus, and $J$ the Jacobian of the
+\emph{per-token} losses of that corpus with respect to the LoRA weights.
+Following \cite{miani2025}, samples are
+$\delta \sim \mathcal{N}(0, \alpha^{-1} UU^\top)$ with $U$ spanning
+$\ker J$: to first order, every sample leaves every training token's loss
+unchanged. $J$ has $10^5$--$10^6$ rows, so the projection onto its kernel
+is computed by alternating projections over batches $J_b$ of $\sim$800
+token rows, with von Neumann acceleration; 5 sweeps suffice because the
+measured $\alpha$ absorbs the residual (\E{25}, \E{27}).
+
+\paragraph{Measured prior scale.}
+The closed-form $\alpha$ gives samples 40$\times$ the norm of
+$\theta_{\text{MAP}}$ (\E{01}), because the kernel is flat only to first
+order. We instead measure it: $\alpha = \dim\ker / r_*^2$, where $r_*$ is
+the smallest radius at which some training sequence's mean NLL moves by
+1\% of the MAP's. All baselines (isotropic noise, Laplace) are run at the
+same sample norm, so differences come from directions, not size.
+
+\paragraph{Sketched precompute.}
+Each sweep applies, per batch, the projector
+$P_b = I - J_b^\top (J_b J_b^\top)^+ J_b$, with
+$J_b \in \mathbb{R}^{n\times P}$, $n \approx 800$, $P \approx 0.5$--$2\cdot10^6$.
+Forming $J_bJ_b^\top$ exactly takes a VJP and a JVP per row, and this
+precompute dominated the cost. But $J_b$ is numerically low-rank: its
+rank $r$ is 14--24\% of its rows on well-fit models (\E{47}). We draw a
+Gaussian $S \in \mathbb{R}^{k\times n}$ and form $Y = SJ_b$; each row of
+$Y$ is the gradient of one random weighted sum of token losses, so it
+costs one VJP. The batch factor is the eigendecomposition of the
+$k\times k$ Gram $YY^\top$ (truncated at $10^{-6}\lambda_{\max}$), and the
+sweeps apply
+\[
+P_{S,b} = I - Y^\top (YY^\top)^+ Y ,
+\]
+still multiplying by the true $J_b$ through JVP/VJP. This is the
+randomized range finder of Halko et al.~\cite{halko2011} applied to
+$J_b^\top$. Three properties make it safe (proofs in
+Appendix~\ref{app:sketch}):
+\begin{itemize}
+  \item \emph{Exact when $k \geq r$.} $k$ Gaussian combinations of the rows
+    of $J_b$ span all of them with probability 1, so $P_{S,b} = P_b$.
+  \item \emph{Only under-projects when $k < r$.} Every row of $Y$ lies in
+    the row space of $J_b$, so the sketch never constrains a direction the
+    data does not. Missed constraints raise the measured NLL change, and the
+    measured $\alpha$ shrinks the samples until the fit holds.
+  \item \emph{Adaptive size.} $k$ starts at 192 and grows by 64 until the
+    kept rank is at most $k-16$.
+\end{itemize}
+Empirically (\E{36}, \E{41}, \E{47}): the precompute is $5\times$
+cheaper; samples drawn with the same noise have cosine $\geq 0.9997$ to the
+exact ones; AUROCs move by at most 0.012. The sketch keeps 14--20\% fewer
+directions, and the samples come out $\sim$20\% shorter through
+$\alpha$. A sketch smaller than the rank ($k = 64, 96$) loses 0.03--0.08
+AUROC. The saving is $\approx n/k$: large on well-fit models, small where
+the rank is high (Sec.~\ref{sec:cost}).
+
+\section{Setup}
+\label{sec:setup}
+
+\paragraph{Data.} Both main corpora give every entity an exposure $f$,
+the number of training documents stating its facts, so which facts are
+supported is known by construction.
+\begin{itemize}
+  \item \emph{Synthetic biographies} (well-fit regime). 820 fictional
+    people with 4 facts each (city, profession, year, university) at
+    $f = 0/1/2/4/8/16$; 2260 documents, 3280 probes such as
+    \texttt{Pavel Fjeld was born in} $\to$ \texttt{Turin}. Names are
+    recombined from a shared pool, so a never-seen person is not
+    detectable from unfamiliar tokens. 20 epochs; accuracy on facts seen
+    once is 0.67--0.91, leaving $\sim$150--550 wrong answers.
+  \item \emph{TOFU}~\cite{tofu} (undertrained regime). Invented authors
+    with QA pairs; 10 pairs per author trained, 5 held out, plus fully
+    unseen authors; 1300 trained probes. Trained for the largest epoch
+    count with trained accuracy $\leq 0.85$ (2--3 epochs), leaving
+    330--460 wrong answers.
+\end{itemize}
+Each design is run on 3 independently generated corpora. Models:
+SmolLM2-135M, 360M, 1.7B; Qwen2.5-0.5B; Qwen3-0.6B.\footnote{One Qwen3
+bio corpus ended with an underfit MAP after a late loss spike at learning
+rate $10^{-3}$; it is kept in all averages.} Further datasets (Alpaca,
+PopQA, FineWeb) are listed in Appendix~\ref{app:data}.
+
+\paragraph{Tasks and metrics.} \emph{Unseen}: probes about never-trained
+facts ($f=0$) vs trained ones. \emph{Wrong}: trained probes the MAP
+answers incorrectly vs correctly. Every score is the MI of 8 samples. The
+MAP's entropy already separates much of this, so we report AUROC
+\emph{within MAP-entropy quintiles} (does the score add anything beyond the
+softmax?) and a \emph{logistic gain}: AUROC of a 2-fold, person-grouped
+logistic regression on softmax features plus the score, minus softmax
+alone. Confidence intervals come from a person-cluster bootstrap. The main
+baseline is a LoRA ensemble of independently seeded fine-tunes; cost is
+counted in LoRA fine-tunes of GPU time, so an $m$-member ensemble costs
+$m$.
+
+\section{The posterior keeps the fit}
+\label{sec:fitkeep}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{l ccc}
+\toprule
+& Alpaca, held-out & bio & TOFU 3 ep \\
+& (\E{03}, \E{14}) & (\E{43}) & (\E{45}) \\
+\midrule
+projected posterior & \best{1.8\%} & \best{0\%} & \best{$<$0.01\%} \\
+isotropic noise, same norm & 99.9\% & 12\% & 34\% \\
+diag.\ Laplace / LLA, same norm & 88--100\% & -- & -- \\
+Laplace-LoRA, same norm / as published & -- & 5.3\% / 100\% & -- \\
+LoRA ensemble (8 members each) & 64\% & -- & 95\% \\
+\bottomrule
+\end{tabular}
+\caption{Share of sequences whose mean NLL moves more than the tolerance
+(1\% of the MAP NLL). The Alpaca column uses training sequences never used
+in the projection; bio and TOFU use the constrained corpus. On TOFU the ensemble members are $\sim$20$\times$
+further from the MAP than the posterior's samples (\E{45}).}
+\label{tab:fit}
+\end{table}
+
+Table~\ref{tab:fit} shows the premise: only the projected posterior leaves
+the training fit intact, including on training data it never saw during
+projection. This required token-level constraints: with one constraint per
+sequence (256 rows) held-out violations were 36\%, and they fall
+$\geq 3\times$ per doubling of the constrained data (\E{03}, \E{15};
+Appendix~\ref{app:density}). Laplace-LoRA~\cite{yang2024} with its
+evidence-tuned prior is at chance on every bio task as published
+(0.41--0.51), and equal to isotropic noise when norm-matched, 0.07--0.17
+below the posterior (\E{43}). We therefore compare mainly against
+ensembles from here on.
+
+\section{Undertrained models: the posterior's win}
+\label{sec:under}
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{l ccc cc cc}
+\toprule
+& \multicolumn{3}{c}{all unseen probes} & \multicolumn{2}{c}{\shortstack{held-out fact,\\ known author}} & \multicolumn{2}{c}{\shortstack{logistic,\\ known author}} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+model & post & ens. & qNLL & post & qNLL & soft.+memb. & +post \\
+\midrule
+SmolLM2-135M, 3 ep & \best{0.926} & 0.813 (48) & 0.907 & \best{0.904} & 0.842 & 0.875 & \best{0.952} \\
+SmolLM2-1.7B, 2 ep & 0.892 & 0.711 (16) & \best{0.923} & \best{0.879} & 0.869 & 0.899 & \best{0.951} \\
+Qwen2.5-0.5B, 2 ep & 0.889 & 0.711 (16) & \best{0.903} & \best{0.861} & 0.841 & 0.879 & \best{0.949} \\
+Qwen3-0.6B, 2 ep   & \best{0.892} & 0.712 (16) & 0.891 & \best{0.871} & 0.824 & 0.865 & \best{0.942} \\
+\bottomrule
+\end{tabular}
+\caption{TOFU, within-entropy AUROC, mean of 3 corpora. Ensemble size in
+parentheses. qNLL = NLL of the question text, a membership score
+(Sec.~\ref{sec:wording}). Post minus ensemble, person-cluster bootstrap:
+135M $+0.112$ $[+0.101, +0.124]$ at equal cost; 1.7B $+0.181$
+$[+0.170, +0.196]$. (\E{45}, \E{48}, \E{49}, \E{50})}
+\label{tab:tofu}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{fig_tofu.pdf}
+\caption{SmolLM2-135M on TOFU, unseen within-entropy AUROC. (a) At
+3 epochs the ensemble saturates at 0.81 from 8 members on (thin lines:
+the 3 corpora); the posterior, at equal cost ($\sim$60 fine-tunes), is at
+0.93. (b) Corpus 1 over training length: the posterior is flat at
+0.92--0.98, while the ensemble rises from 0.81 to 0.99 and overtakes it
+between 5 and 8 epochs. (\E{44}, \E{45})}
+\label{fig:tofu}
+\end{figure}
+
+On TOFU at 2--3 epochs the posterior beats LoRA ensembles by $+0.11$
+(135M) to $+0.19$ (1.7B) on never-trained questions, on both model
+families (Table~\ref{tab:tofu}). It also adds the most to the softmax:
+logistic gain $+0.18$ against $+0.11$ for the 48-member ensemble at 135M,
+and $+0.14$ against $+0.04$ on Qwen2.5.
+
+Figure~\ref{fig:tofu}(a) shows that this is not a matter of ensemble size.
+The ensemble's signal saturates at 8 members, so spending the posterior's
+compute on 48 members does not close the gap. Panel (b) locates the
+effect: the posterior does not improve with training, the ensemble does.
+Early in training, independent fine-tunes agree on half-learned facts as
+much as on unseen ones; the posterior, constrained on exactly the tokens
+the model was fit to, distinguishes them. By 8 epochs the members have
+converged on the trained facts and the ensemble is ahead, as on the
+biographies (Sec.~\ref{sec:fit}).
+
+The wrong-answer task in this regime is a negative result: the
+posterior's within-entropy AUROC is 0.49--0.62 and the ensemble's
+0.59--0.66, against 0.79--0.82 for the MAP's own confidence (\E{45}).
+These are underfitting errors on facts the model has not learned, and
+neither sampler sees them.
+
+\section{Well-fit models: ensembles win on coverage}
+\label{sec:fit}
+
+\begin{table}[h]
+\centering
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{l ccc ccc cc}
+\toprule
+& \multicolumn{3}{c}{unseen} & \multicolumn{3}{c}{wrong} & \multicolumn{2}{c}{logistic gain, wrong} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}\cmidrule(lr){8-9}
+model & post & ens8 & 1-conf & post & ens8 & 1-conf & post & ens8 \\
+\midrule
+SmolLM2-135M & 0.788 & \best{0.879} & 0.596 & \best{0.784} & 0.770 & 0.713 & $+0.02$ & $\approx 0$ \\
+SmolLM2-360M & 0.817 & \best{0.918} & 0.558 & 0.764 & \best{0.836} & 0.658 & $+0.02$ & $\approx 0$ \\
+SmolLM2-1.7B & 0.820 & \best{0.959} & 0.638 & \best{0.740} & 0.731 & 0.657 & $+0.007$ & $-0.014$ \\
+Qwen2.5-0.5B & 0.681 & \best{0.733} & 0.584 & \best{0.683} & 0.629 & 0.676 & $+0.007$ & $+0.001$ \\
+Qwen3-0.6B   & 0.700 & \best{0.770} & 0.606 & \best{0.677} & 0.648 & 0.667 & $+0.004$ & $-0.002$ \\
+\bottomrule
+\end{tabular}
+\caption{Biographies, within-entropy AUROC, mean of 3 corpora. 1-conf =
+MAP's $1 - $ max probability. Unseen: $f = 0$ (160 probes) vs $f\geq 1$
+(3120). Wrong: seen probes answered incorrectly vs correctly. At 1.7B,
+isotropic noise at the posterior's norm scores 0.750 on wrong.
+(\E{38}, \E{39}, \E{48}, \E{50})}
+\label{tab:bio}
+\end{table}
+
+\paragraph{Unseen facts.} On well-fit models the ensemble is the better
+coverage detector at every size, and its lead grows with scale (0.96 vs
+0.82 at 1.7B; Table~\ref{tab:bio}). Two members already beat the
+posterior (\E{22}, \E{38}). The lead is not a norm effect: scaling the
+posterior up to the ensemble's distance breaks the fit and loses the
+signal (\E{21}), and a curved posterior that repairs the fit at larger
+radii does not help either (\E{23}). Independent fine-tunes simply land in
+different places on never-trained facts once they agree on trained ones.
+
+\paragraph{Wrong answers.} Here the posterior is the best single score on
+4 of 5 models, and on 135M and 360M it is the only score that adds to the
+softmax ($+0.02$). The mechanism (\E{30}) is \emph{near-miss
+continuations}: a value swapped in from another training document, or a
+wrong token after a correct first token (\texttt{Lille} $\to$
+\texttt{Bille}). The posterior scores these 0.78--0.79 against 0.70--0.71
+for a 16-member ensemble, because all members make the same near-miss;
+the ensemble is better on first-token errors (0.84 vs 0.77), which it
+catches as novelty. The edge is narrow, though. 4--8 members beat it at
+360M (\E{39}); isotropic noise matches it at 1.7B; and from 1.7B and on
+Qwen its logistic gain over the softmax is $\approx 0$ (\E{48},
+\E{50}).
+
+\section{Facts, not wording}
+\label{sec:wording}
+
+A natural objection: the posterior might only detect unfamiliar
+\emph{question text}, which a one-pass membership-inference score (the
+question's NLL, or Min-$k$\%~\cite{mink}) does as well. On TOFU this is
+nearly true for raw unseen AUROC, and question NLL wins on never-seen
+authors (0.97--0.99, a pure membership task) and on two of the four
+models overall
+(Table~\ref{tab:tofu}). But TOFU also has held-out facts of \emph{known}
+authors, where the name is familiar and the fact is not. There the
+posterior beats question NLL on all four models, and adds $+0.05$ to
+$+0.09$ on top of softmax plus all membership scores combined
+(Table~\ref{tab:tofu}, right).
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{l l cccc}
+\toprule
+task & model & post & ens8 & qNLL & Min-20\% \\
+\midrule
+\multirow{3}{*}{untrained vs trained, \emph{unseen} wording}
+  & 135M & 0.702 & \best{0.789} & 0.549 & 0.640 \\
+  & 360M & 0.735 & \best{0.842} & 0.569 & 0.680 \\
+  & 1.7B & 0.765 & \best{0.930} & 0.502 & 0.555 \\
+\midrule
+\multirow{3}{*}{wording only (trained facts)}
+  & 135M & 0.595 & 0.620 & 0.608 & 0.587 \\
+  & 360M & 0.580 & 0.602 & 0.622 & 0.605 \\
+  & 1.7B & 0.552 & 0.587 & \best{0.657} & 0.648 \\
+\bottomrule
+\end{tabular}
+\caption{Paraphrase test on biographies (\E{51}), within-entropy AUROC,
+mean of 3 corpora. Top: facts asked in a template never used in training.
+Bottom: trained facts, trained vs untrained wording. Post minus qNLL in
+unseen wording: $+0.15$ / $+0.17$ / $+0.26$, CIs above 0.}
+\label{tab:para}
+\end{table}
+
+The paraphrase test (Table~\ref{tab:para}) makes the same point on the
+biographies. When trained and untrained facts are both asked in a phrasing
+never seen in training, membership scores fall to chance (qNLL
+0.50--0.57), while the posterior and the ensemble lose only 0.03--0.08
+from their seen-wording scores (0.79--0.80 for the posterior). On trained
+facts that differ only in wording, the membership scores react more than
+the posterior at 360M and 1.7B (0.66 vs 0.55 at 1.7B). The posterior's lead over qNLL grows with model size.
+On the biographies membership scores explain none of the posterior's
+unseen or error signal (\E{49}).
+
+\section{Cost}
+\label{sec:cost}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{l l l r}
+\toprule
+exp. & setting & posterior setup & cost (fine-tunes) \\
+\midrule
+\E{17} & 135M, bio & exact $JJ^\top$, 1000 sweeps & $\sim$200--250 \\
+\E{25}, \E{27} & 135M, bio & exact $JJ^\top$, 10--25 sweeps, fast $\alpha$ & $\sim$18--25 \\
+\E{38}, \E{48} & 135M / 1.7B, bio & sketched, 5 sweeps & 3.3 / 4.5 \\
+\E{45}, \E{48} & 135M / 1.7B, TOFU 2--3 ep & sketched, 5 sweeps & $\sim$55 / $\sim$96 \\
+\bottomrule
+\end{tabular}
+\caption{Posterior cost (8 samples: precompute, sweeps, $\alpha$ search) in
+units of one LoRA fine-tune of the same model on the same corpus, one
+H100. An 8-member ensemble costs 8.}
+\label{tab:cost}
+\end{table}
+
+Fewer sweeps, a faster $\alpha$ search and the sketch brought the cost on
+well-fit models down $\sim$50$\times$, to 3.3--4.5 fine-tunes, half an
+8-member ensemble (Table~\ref{tab:cost}). The undertrained regime, where
+the posterior wins, is expensive for two reasons. The fine-tunes are short
+(2--3 epochs), so the unit is small. And the per-batch Jacobian rank is
+43--74\% of the rows, against 14--24\% on well-fit models, so the sketch
+saves little: at 1.7B the TOFU posterior takes 18.8k~s against 5.8k~s on
+the biographies, while a TOFU fine-tune is $6\times$ cheaper. At equal
+cost the posterior still wins there (Fig.~\ref{fig:tofu}a), but in
+absolute terms it costs 55--96 fine-tunes.
+
+\section{Limitations and open questions}
+
+\begin{itemize}
+  \item \textbf{Underfitting errors} are invisible to both samplers
+    (TOFU 2--3 epochs, PopQA 6 epochs); semantic entropy~\cite{se} detects
+    them, with $+0.04$ over the softmax on PopQA, where the posterior is at
+    chance (\E{40}, \E{46}).
+  \item \textbf{The posterior knows only what its constraints contain.} On
+    a pretrained model constrained on generic web text it keeps the fit
+    but detects neither unknown facts nor errors (\E{26}).
+  \item \textbf{LoRA matters.} Projecting all weights of the 135M model
+    keeps the fit but costs twice as much and loses to the full-weight
+    ensemble (\E{31}, \E{37}).
+  \item \textbf{Input novelty} (unfamiliar instructions) is detected
+    (GSM8K 0.83, Spanish 0.82 vs entropy 0.30 / 0.70), but a one-pass
+    hidden-state $k$-NN does better (Appendix~\ref{app:ood}).
+  \item \textbf{Cost} in the undertrained regime (Sec.~\ref{sec:cost}).
+  \item \textbf{Scale.} The largest model is 1.7B; the well-fit error edge
+    already vanishes there.
+\end{itemize}
+
+\paragraph{Questions for discussion.}
+\begin{enumerate}
+  \item The posterior's clear win is in undertrained models. Is that a
+    setting worth building the paper around (e.g.\ short continual or
+    knowledge-injection fine-tunes), or should the paper lead with the
+    method and present the map as its evaluation?
+  \item Is the high undertrained cost worth attacking, for example by
+    constraining on a subsample of tokens or a coarser cutoff, given that
+    it trades directly against the fit guarantee?
+  \item The posterior and the ensemble catch different errors (near-miss
+    vs first-token). Is a combined score worth a section, given that the
+    combination adds $+0.025$ on errors where 8 more members add $0.002$
+    (\E{28b}, \E{28c})?
+\end{enumerate}
+
+\begin{thebibliography}{9}\small
+\bibitem{miani2025} M.~Miani, H.~Roy, S.~Hauberg. Bayes without
+  underfitting: fully correlated deep learning posteriors via alternating
+  projections. AISTATS 2025. arXiv:2410.16901.
+\bibitem{halko2011} N.~Halko, P.-G.~Martinsson, J.~A.~Tropp. Finding
+  structure with randomness: probabilistic algorithms for constructing
+  approximate matrix decompositions. \emph{SIAM Review} 53(2), 2011.
+\bibitem{tofu} P.~Maini, Z.~Feng, A.~Schwarzschild, Z.~C.~Lipton,
+  J.~Z.~Kolter. TOFU: a task of fictitious unlearning for LLMs. 2024.
+\bibitem{yang2024} A.~X.~Yang, M.~Robeyns, X.~Wang, L.~Aitchison.
+  Bayesian low-rank adaptation for large language models. ICLR 2024.
+\bibitem{mink} W.~Shi et al. Detecting pretraining data from large
+  language models. ICLR 2024.
+\bibitem{se} S.~Farquhar, J.~Kossen, L.~Kuhn, Y.~Gal. Detecting
+  hallucinations in large language models using semantic entropy.
+  \emph{Nature} 630, 2024.
+\end{thebibliography}
+
+\clearpage
+\appendix
+
+\section{Sketch: proofs}
+\label{app:sketch}
+
+For one batch, $J \in \mathbb{R}^{n\times P}$; the exact factor applies
+$P_E = I - J^\top (JJ^\top)^+_\tau J$, the projector onto the complement
+of the span of $J$'s right singular vectors with $\sigma_i^2 > \tau =
+10^{-6}\sigma_1^2$. With $Y = SJ$ the code applies
+$v \mapsto v - J^\top U\Lambda^+U^\top Jv$ with $U = S^\top Q$ from
+$YY^\top = Q\Lambda Q^\top$, which equals $P_S = I - Y^\top (YY^\top)^+Y$.
+
+\begin{prop}[only under-projects]
+For every $S$, $\mathrm{row}(Y) \subseteq \mathrm{row}(J)$, so $P_S v = v$
+for all $v \in \ker J$. Alternating sweeps with $P_{S,b}$ converge to the
+projector onto $\bigcap_b \mathrm{row}(Y_b)^\perp \supseteq \bigcap_b \ker J_b$.
+\end{prop}
+\noindent\emph{Proof.} Rows of $Y$ are combinations of rows of $J$. The
+cyclic product of finitely many orthogonal projectors converges to the
+projector onto the intersection of their ranges (Halperin 1962). $\square$
+
+\begin{prop}[exact when $k \geq r$]
+If $\operatorname{rank} J = r \leq k$ and there is no cutoff, $P_S = P_E$
+with probability 1.
+\end{prop}
+\noindent\emph{Proof.} With $J = U_r\Sigma_rV_r^\top$,
+$Y = (SU_r)\Sigma_rV_r^\top$. By rotation invariance $SU_r$ is a $k\times r$
+Gaussian matrix, of full column rank a.s., so $\mathrm{row}(Y) =
+\mathrm{row}(J)$. $\square$
+
+\begin{prop}[relative cutoff]
+For $\Omega = SU_r$ of full column rank with condition number $\kappa$,
+$\kappa^{-2}\lambda_i(J)/\lambda_1(J) \le \lambda_i(Y)/\lambda_1(Y) \le
+\kappa^{2}\lambda_i(J)/\lambda_1(J)$. Directions above
+$\mathrm{rtol}\,\kappa^2$ are kept by both factors and directions below
+$\mathrm{rtol}/\kappa^2$ dropped by both.
+\end{prop}
+\noindent Since $\lambda_1(Y)$ is inflated by $\sigma_{\max}(\Omega)$, the
+sketch keeps somewhat fewer directions (14--20\% in \E{47}), again
+under-projecting. When $J$ is only numerically low-rank, the range-finder
+bound~\cite[Thm 10.6]{halko2011} gives, with $k = r + p$,
+$\mathbb{E}\|J(I - Q_YQ_Y^\top)\| \le (1 + \sqrt{r/(p-1)})\,\sigma_{r+1}
++ \tfrac{e\sqrt k}{p}(\sum_{j>r}\sigma_j^2)^{1/2}$, so a direction the
+sketch leaves free violates the batch's constraints by at most a modest
+multiple of what the exact cutoff already accepts, plus a tail term that is
+small when most token gradients are near zero (a well-fit model). On flat
+spectra (undertrained TOFU, Alpaca) the stopping rule ends early and the
+sketch acts like a cutoff of $\sim 10^{-5}$; the direction is unchanged
+(cosine $\geq 0.9997$), and $\alpha$ absorbs the rest. Full derivation:
+\texttt{docs/sketch\_proof.md}.
+
+\section{Input novelty on Alpaca (\E{01}--\E{20})}
+\label{app:ood}
+
+The first adapter was fine-tuned on Alpaca; out-of-distribution sets were
+WikiText-2 and, in the Alpaca template, Dolly, CodeAlpaca, GSM8K and
+Spanish Alpaca. Scoring all tokens inflated AUROCs by 0.1--0.25 through the
+shared template, so all numbers below use answer tokens only (\E{11}).
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{l c ccccc}
+\toprule
+score & passes & WikiText & Dolly & CodeAlpaca & GSM8K & Spanish \\
+\midrule
+MAP entropy & 1 & 0.937 & 0.566 & 0.167 & 0.297 & 0.696 \\
+projected posterior & 8 & 0.867 & 0.562 & 0.496 & 0.820 & 0.819 \\
+isotropic, same norm & 8 & 0.295 & 0.419 & 0.344 & 0.349 & 0.515 \\
+LoRA ensemble (8) & 8 & 0.276 & 0.425 & 0.439 & 0.496 & 0.575 \\
+$k$-NN, layer 15 & 1 & \best{0.938} & \best{0.750} & \best{0.888} & \best{0.895} & \best{0.957} \\
+\bottomrule
+\end{tabular}
+\caption{OOD AUROC, SmolLM2-135M (\E{14}).}
+\end{table}
+
+The posterior is the best sampler, but a one-pass hidden-state $k$-NN is
+better on every set. The two are nearly uncorrelated ($\rho \approx
+0.1$--$0.2$) and MI still separates OOD sets within $k$-NN quintiles
+(\E{20}); the posterior does not detect wrong tokens beyond the softmax
+in this setting (\E{03}). This motivated the move to knowledge coverage,
+where input distance is blind by construction.
+
+\section{Constraint density and the spectrum}
+\label{app:density}
+
+\begin{itemize}
+  \item One constraint per sequence (256 rows) protects only those
+    sequences (held-out violations 36\%); per-token constraints
+    ($\sim$15k rows) generalise (1.8\%) (\E{03}). Short-answer QA with 2.3k
+    constraints is too few (\E{10}).
+  \item Held-out violations fall $\geq 3\times$ per doubling of the
+    constrained sequences, $\sim$0 from 512 on (\E{15}).
+  \item The top 2048 Jacobian directions carry 96\% of its energy and
+    recover the OOD signal, but knowledge coverage lives in the tail: on
+    the biographies a top-1024 posterior falls to the isotropic level
+    (\E{16}, \E{24}).
+\end{itemize}
+
+\section{Other baselines and settings}
+
+\begin{itemize}
+  \item \emph{Bagged ensembles} (members on bootstrap resamples) are weaker
+    than seed ensembles (\E{49}).
+  \item \emph{Semantic entropy} is best on underfitting errors (PopQA
+    0.726, $+0.04$ over the softmax), adds nothing beyond the MAP's
+    entropy on fit bio models (posterior ahead by 0.12--0.15) and never
+    detects unseen facts (\E{46}).
+  \item \emph{Curved posterior.} Retracting samples onto the fit set
+    repairs the fit $14\times$ at large radii but never beats the
+    linear posterior at its own scale (\E{23}).
+  \item \emph{PopQA} (real facts). After full training only $\sim$80
+    errors remain, mostly first-token misses, and neither sampler beats
+    the softmax (\E{29}); at 6 epochs ($\sim$600 underfitting errors) the
+    posterior is below the softmax on errors but the best unseen detector
+    against 2 members (\E{40}).
+\end{itemize}
+
+\section{Datasets}
+\label{app:data}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{3.6cm} Y >{\raggedright\arraybackslash}p{1.7cm}@{}}
+\toprule
+data & source & role and size & used in \\
+\midrule
+Alpaca & \texttt{tatsu-lab/alpaca} & Fine-tuning and constraints for the
+  first adapter (2000 train, 256 constrained); in-distribution test set. & \E{01}--\E{20} \\
+WikiText-2, Dolly, CodeAlpaca, GSM8K, Spanish Alpaca & standard HF datasets
+  & Far and near OOD sets, answer tokens only. & \E{01}--\E{20} \\
+Synthetic biographies & \texttt{synthbio.py} & 820 people, 4 facts,
+  $f = 0/1/2/4/8/16$; 2260 documents, 3280 probes; 3 corpora. & \E{17}--\E{51} \\
+PopQA & \texttt{akariasai/PopQA} & 2450 real QA pairs at $f = 0/1/2/4/8$. & \E{26}, \E{29}, \E{40}, \E{46} \\
+TOFU & \texttt{locuslab/TOFU} & 10 trained + 5 held-out pairs per author,
+  1300 trained probes, 3000 documents; 3 corpora. & \E{42}--\E{50} \\
+FineWeb-Edu, TriviaQA & standard HF datasets & Generic constraint text and
+  closed-book QA for the pretrained-model test. & \E{26} \\
+\bottomrule
+\end{tabularx}
+\caption{Datasets. The full experiment index (E01--E51) is in
+\texttt{docs/results\_overview.tex}.}
+\end{table}
+
+\end{document}

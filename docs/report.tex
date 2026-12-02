@@ -37,57 +37,46 @@ In \emph{undertrained} models it is the best detector of never-trained
 facts, $+0.11$ to $+0.19$ AUROC over LoRA ensembles of any size, and it
 tracks facts rather than wording. In \emph{well-fit} models ensembles are
 better at spotting never-seen facts, and the posterior's edge on wrong
-answers is small and fades with model size. This summary gives the
-evidence for each part of the map, the cost, and the open questions.
+answers is small and fades with model size. We give the evidence
+for each part of this map, the cost, and the open questions.
 \end{abstract}
 
-\section{Summary: the map}
+\section{Introduction}
 
-Table~\ref{tab:map} is the main result. Two things decide which method
-works: whether the fine-tuned model has \emph{fit} its training data, and
-whether the question is about a fact that was \emph{never trained} or a
-trained fact the model gets \emph{wrong}.
+After fine-tuning a language model on new facts, we would like to know
+which of its answers the fine-tuning data actually supports: which
+questions it was never trained on, and which trained facts it still gets
+wrong. The softmax is a poor guide to this, and the usual Bayesian
+alternatives each have a weakness. Ensembles of independently fine-tuned
+adapters cost one fine-tune per member. Laplace approximations over LoRA
+weights~\cite{yang2024} are dominated by their prior at this scale.
+Membership-inference scores~\cite{mink} measure how familiar the question
+\emph{text} is, not whether the \emph{fact} was trained.
 
-\begin{table}[h]
-\centering
-\small
-\begin{tabularx}{\textwidth}{@{}p{2.6cm} Y Y@{}}
-\toprule
-& \textbf{never-trained fact} & \textbf{wrong answer on a trained fact} \\
-\midrule
-\textbf{Undertrained} \newline (TOFU, 2--3 epochs)
-  & \textbf{Posterior wins.} 0.89--0.93 vs ensembles 0.71--0.81 on 4 models;
-    no ensemble size closes the gap (Sec.~\ref{sec:under}).
-  & \textbf{Nobody's sampler works.} Posterior and ensemble near chance;
-    the MAP's own confidence is best (0.80). Semantic entropy is the
-    right tool for such underfitting errors (\E{40}, \E{46}). \\
-\addlinespace
-\textbf{Well-fit} \newline (biographies, 20 epochs)
-  & \textbf{Ensemble wins.} 0.73--0.96 vs posterior 0.68--0.82 on 5 models
-    (Sec.~\ref{sec:fit}).
-  & \textbf{Posterior slightly ahead, fading.} Best single error score on
-    4 of 5 models (near-miss continuations), but its gain over the softmax
-    drops from $+0.02$ to $\approx 0$ from 1.7B on (Sec.~\ref{sec:fit}). \\
-\midrule
-\multicolumn{3}{@{}l}{\emph{Cross-cutting}} \\
-\textbf{Fit} & \multicolumn{2}{Y}{Only the posterior keeps the training fit;
-  noise, Laplace and ensembles break it on 5--100\% of sequences
-  (Sec.~\ref{sec:fitkeep}).} \\
-\textbf{Facts vs wording} & \multicolumn{2}{Y}{The posterior tracks which
-  facts were trained, not how familiar the question text is: it adds
-  $+0.05$ to $+0.09$ over membership scores on held-out facts of known
-  entities and survives rephrasing (Sec.~\ref{sec:wording}).} \\
-\textbf{Cost} & \multicolumn{2}{Y}{3.3--4.5 fine-tunes on well-fit models
-  (down from $\sim$250), but 55--96 in the undertrained regime where it
-  wins, because the Jacobian rank is high there (Sec.~\ref{sec:cost}).} \\
-\bottomrule
-\end{tabularx}
-\caption{Where the projected posterior helps. Numbers are within-entropy
-AUROCs (Sec.~\ref{sec:setup}), mean of 3 corpora per model.}
-\label{tab:map}
-\end{table}
+Miani et al.~\cite{miani2025} proposed a posterior whose samples lie in the
+kernel of the training Jacobian, so that every sample keeps the training
+fit to first order, and showed how to sample it by alternating projections.
+We apply it to LoRA fine-tunes of language models, with the per-token
+losses of the fine-tuning corpus as constraints, and ask when its
+samples' disagreement tells us what the model has learned. Our
+contributions:
+\begin{itemize}
+  \item A \textbf{sketched precompute} that makes the posterior affordable
+    for 135M--1.7B models: exact when the sketch exceeds the batch
+    Jacobian's rank, and safe otherwise (Sec.~\ref{sec:sketch}).
+  \item A \textbf{controlled evaluation} on corpora where the support of
+    every fact is known by construction, over 5 models and 2 families,
+    against ensembles of up to 48 members, Laplace-LoRA, membership scores
+    and semantic entropy.
+  \item A \textbf{map} of where the posterior helps (Table~\ref{tab:map}):
+    it wins on never-trained facts in undertrained models and tracks
+    facts rather than wording, while ensembles win on never-trained facts
+    in well-fit models.
+\end{itemize}
 
-\section{Method}
+\section{Methods}
+
+\subsection{Fully correlated LoRA posterior}
 
 \paragraph{Posterior.}
 Let $\theta_{\text{MAP}}$ be a LoRA adapter (rank 8 on $q$ and $v$
@@ -109,7 +98,9 @@ the smallest radius at which some training sequence's mean NLL moves by
 1\% of the MAP's. All baselines (isotropic noise, Laplace) are run at the
 same sample norm, so differences come from directions, not size.
 
-\paragraph{Sketched precompute.}
+\subsection{Sketched precompute}
+\label{sec:sketch}
+
 Each sweep applies, per batch, the projector
 $P_b = I - J_b^\top (J_b J_b^\top)^+ J_b$, with
 $J_b \in \mathbb{R}^{n\times P}$, $n \approx 800$, $P \approx 0.5$--$2\cdot10^6$.
@@ -146,10 +137,9 @@ $\alpha$. A sketch smaller than the rank ($k = 64, 96$) loses 0.03--0.08
 AUROC. The saving is $\approx n/k$: large on well-fit models, small where
 the rank is high (Sec.~\ref{sec:cost}).
 
-\section{Setup}
-\label{sec:setup}
+\subsection{Data}
 
-\paragraph{Data.} Both main corpora give every entity an exposure $f$,
+Both main corpora give every entity an exposure $f$,
 the number of training documents stating its facts, so which facts are
 supported is known by construction.
 \begin{itemize}
@@ -172,7 +162,10 @@ bio corpus ended with an underfit MAP after a late loss spike at learning
 rate $10^{-3}$; it is kept in all averages.} Further datasets (Alpaca,
 PopQA, FineWeb) are listed in Appendix~\ref{app:data}.
 
-\paragraph{Tasks and metrics.} \emph{Unseen}: probes about never-trained
+\subsection{Tasks, metrics and baselines}
+\label{sec:setup}
+
+\emph{Unseen}: probes about never-trained
 facts ($f=0$) vs trained ones. \emph{Wrong}: trained probes the MAP
 answers incorrectly vs correctly. Every score is the MI of 8 samples. The
 MAP's entropy already separates much of this, so we report AUROC
@@ -184,7 +177,9 @@ baseline is a LoRA ensemble of independently seeded fine-tunes; cost is
 counted in LoRA fine-tunes of GPU time, so an $m$-member ensemble costs
 $m$.
 
-\section{The posterior keeps the fit}
+\section{Results}
+
+\subsection{The posterior keeps the fit}
 \label{sec:fitkeep}
 
 \begin{table}[h]
@@ -220,7 +215,7 @@ evidence-tuned prior is at chance on every bio task as published
 below the posterior (\E{43}). We therefore compare mainly against
 ensembles from here on.
 
-\section{Undertrained models: the posterior's win}
+\subsection{Undertrained models: the posterior wins on unseen facts}
 \label{sec:under}
 
 \begin{table}[h]
@@ -268,12 +263,9 @@ and $+0.14$ against $+0.04$ on Qwen2.5.
 Figure~\ref{fig:tofu}(a) shows that this is not a matter of ensemble size.
 The ensemble's signal saturates at 8 members, so spending the posterior's
 compute on 48 members does not close the gap. Panel (b) locates the
-effect: the posterior does not improve with training, the ensemble does.
-Early in training, independent fine-tunes agree on half-learned facts as
-much as on unseen ones; the posterior, constrained on exactly the tokens
-the model was fit to, distinguishes them. By 8 epochs the members have
-converged on the trained facts and the ensemble is ahead, as on the
-biographies (Sec.~\ref{sec:fit}).
+effect: the posterior does not improve with training, the ensemble does,
+and by 8 epochs the ensemble is ahead, as on the biographies
+(Sec.~\ref{sec:fit}).
 
 The wrong-answer task in this regime is a negative result: the
 posterior's within-entropy AUROC is 0.49--0.62 and the ensemble's
@@ -281,7 +273,7 @@ posterior's within-entropy AUROC is 0.49--0.62 and the ensemble's
 These are underfitting errors on facts the model has not learned, and
 neither sampler sees them.
 
-\section{Well-fit models: ensembles win on coverage}
+\subsection{Well-fit models: ensembles win on unseen facts}
 \label{sec:fit}
 
 \begin{table}[h]
@@ -331,7 +323,7 @@ catches as novelty. The edge is narrow, though. 4--8 members beat it at
 Qwen its logistic gain over the softmax is $\approx 0$ (\E{48},
 \E{50}).
 
-\section{Facts, not wording}
+\subsection{Facts, not wording}
 \label{sec:wording}
 
 A natural objection: the posterior might only detect unfamiliar
@@ -381,7 +373,7 @@ the posterior at 360M and 1.7B (0.66 vs 0.55 at 1.7B). The posterior's lead over
 On the biographies membership scores explain none of the posterior's
 unseen or error signal (\E{49}).
 
-\section{Cost}
+\subsection{Cost}
 \label{sec:cost}
 
 \begin{table}[h]
@@ -414,8 +406,63 @@ the biographies, while a TOFU fine-tune is $6\times$ cheaper. At equal
 cost the posterior still wins there (Fig.~\ref{fig:tofu}a), but in
 absolute terms it costs 55--96 fine-tunes.
 
-\section{Limitations and open questions}
+\section{Discussion}
+\label{sec:discussion}
 
+\paragraph{The map.} Table~\ref{tab:map} collects the results. Two things
+decide which method works: whether the fine-tuned model has \emph{fit} its
+training data, and whether the question is about a fact that was
+\emph{never trained} or a trained fact the model gets \emph{wrong}. The
+posterior's signal is roughly constant across training (Fig.~\ref{fig:tofu}b);
+what changes is the ensemble. Early in training, independent fine-tunes
+agree on half-learned and unseen facts alike, and only the posterior,
+constrained on exactly the tokens the model was fit to, separates them.
+Once the members have converged on the trained facts, they diverge on
+everything else, and the ensemble becomes the better coverage detector.
+On wrong answers the posterior keeps a local sensitivity to individual
+constrained tokens that independent fine-tunes average away, but this
+matters less as the model grows.
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}p{2.6cm} Y Y@{}}
+\toprule
+& \textbf{never-trained fact} & \textbf{wrong answer on a trained fact} \\
+\midrule
+\textbf{Undertrained} \newline (TOFU, 2--3 epochs)
+  & \textbf{Posterior wins.} 0.89--0.93 vs ensembles 0.71--0.81 on 4 models;
+    no ensemble size closes the gap (Sec.~\ref{sec:under}).
+  & \textbf{Nobody's sampler works.} Posterior and ensemble near chance;
+    the MAP's own confidence is best (0.80). Semantic entropy is the
+    right tool for such underfitting errors (\E{40}, \E{46}). \\
+\addlinespace
+\textbf{Well-fit} \newline (biographies, 20 epochs)
+  & \textbf{Ensemble wins.} 0.73--0.96 vs posterior 0.68--0.82 on 5 models
+    (Sec.~\ref{sec:fit}).
+  & \textbf{Posterior slightly ahead, fading.} Best single error score on
+    4 of 5 models (near-miss continuations), but its gain over the softmax
+    drops from $+0.02$ to $\approx 0$ from 1.7B on (Sec.~\ref{sec:fit}). \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Cross-cutting}} \\
+\textbf{Fit} & \multicolumn{2}{Y}{Only the posterior keeps the training fit;
+  noise, Laplace and ensembles break it on 5--100\% of sequences
+  (Sec.~\ref{sec:fitkeep}).} \\
+\textbf{Facts vs wording} & \multicolumn{2}{Y}{The posterior tracks which
+  facts were trained, not how familiar the question text is: it adds
+  $+0.05$ to $+0.09$ over membership scores on held-out facts of known
+  entities and survives rephrasing (Sec.~\ref{sec:wording}).} \\
+\textbf{Cost} & \multicolumn{2}{Y}{3.3--4.5 fine-tunes on well-fit models
+  (down from $\sim$250), but 55--96 in the undertrained regime where it
+  wins, because the Jacobian rank is high there (Sec.~\ref{sec:cost}).} \\
+\bottomrule
+\end{tabularx}
+\caption{Where the projected posterior helps. Numbers are within-entropy
+AUROCs (Sec.~\ref{sec:setup}), mean of 3 corpora per model.}
+\label{tab:map}
+\end{table}
+
+\paragraph{Limitations.}
 \begin{itemize}
   \item \textbf{Underfitting errors} are invisible to both samplers
     (TOFU 2--3 epochs, PopQA 6 epochs); semantic entropy~\cite{se} detects
@@ -435,7 +482,7 @@ absolute terms it costs 55--96 fine-tunes.
     already vanishes there.
 \end{itemize}
 
-\paragraph{Questions for discussion.}
+\paragraph{Open questions.}
 \begin{enumerate}
   \item The posterior's clear win is in undertrained models. Is that a
     setting worth building the paper around (e.g.\ short continual or
@@ -449,6 +496,15 @@ absolute terms it costs 55--96 fine-tunes.
     combination adds $+0.025$ on errors where 8 more members add $0.002$
     (\E{28b}, \E{28c})?
 \end{enumerate}
+
+
+\paragraph{Conclusion.} A posterior that keeps the training fit is
+practical for LoRA fine-tunes of small language models once the batch
+Gram matrices are sketched. It is not a universal replacement for
+ensembles: it is the better detector of never-trained facts in models that
+have not yet fit their data, and it tracks facts rather than wording,
+while ensembles are better on well-fit models. Its cost is highest exactly
+where it helps most.
 
 \begin{thebibliography}{9}\small
 \bibitem{miani2025} M.~Miani, H.~Roy, S.~Hauberg. Bayes without

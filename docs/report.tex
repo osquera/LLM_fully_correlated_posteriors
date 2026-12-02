@@ -245,8 +245,11 @@ $[+0.170, +0.196]$.}
 \includegraphics[width=\textwidth]{fig_tofu.pdf}
 \caption{SmolLM2-135M on TOFU, unseen within-entropy AUROC. (a) At
 3 epochs the ensemble saturates at 0.81 from 8 members on (thin lines:
-the 3 corpora); the posterior, at equal cost ($\sim$60 fine-tunes), is at
-0.93. (b) Corpus 1 over training length: the posterior is flat at
+the 3 corpora); the full posterior ($\sim$60 fine-tunes) is at 0.93, and
+26 fine-tunes with duplicate texts removed (diamond, corpus 1) give 0.91.
+Open squares: the posterior on a budget, a fixed sketch of $K$ rows per
+batch; under one fine-tune it beats the MAP's confidence (grey) but it
+follows the ensemble curve until the sketch approaches the rank. (b) Corpus 1 over training length: the posterior is flat at
 0.92--0.98, while the ensemble rises from 0.81 to 0.99 and overtakes it
 between 5 and 8 epochs.}
 \label{fig:tofu}
@@ -384,6 +387,8 @@ setting & posterior setup & cost (fine-tunes) \\
 135M, bio & exact $JJ^\top$, 10--25 sweeps, fast $\alpha$ & $\sim$18--25 \\
 135M / 1.7B, bio & sketched, 5 sweeps & 3.3 / 4.5 \\
 135M / 1.7B, TOFU 2--3 ep & sketched, 5 sweeps & $\sim$55 / $\sim$96 \\
+135M, TOFU 3 ep & + duplicates removed & 26 \\
+135M, TOFU 3 ep & fixed sketch $K{=}8$ / 64, stored basis & 0.8 / 2.7 \\
 \bottomrule
 \end{tabular}
 \caption{Posterior cost (8 samples: precompute, sweeps, $\alpha$ search) in
@@ -402,6 +407,23 @@ saves little: at 1.7B the TOFU posterior takes 18.8k~s against 5.8k~s on
 the biographies, while a TOFU fine-tune is $6\times$ cheaper. At equal
 cost the posterior still wins there (Fig.~\ref{fig:tofu}a), but in
 absolute terms it costs 55--96 fine-tunes.
+
+Three changes that leave the method unchanged cut this further on TOFU at
+135M. TOFU repeats each trained pair, and repeated texts add identical rows
+to $J$, so removing them gives the same kernel from 1300 of 3000 sequences:
+26 fine-tunes, AUROC 0.91 against 0.92. A fixed sketch of $K$ rows per batch
+sets the budget directly, and storing its orthonormal row basis turns every
+sweep into two matrix products, so the sweeps become nearly free. Measuring
+$\alpha$ on a fifth of the batches makes the search cheap. With $K=8$--16 the
+posterior costs 0.8--1.0 fine-tunes and scores 0.72--0.73, above the MAP's
+confidence (0.66) and isotropic noise (0.72), the only alternatives at that
+price. From $K=32$ to 64 (1.6--2.7 fine-tunes) it lies on the ensemble curve
+(0.776 at 2.7 against $\sim$0.777 for an interpolated ensemble), not above
+it (Fig.~\ref{fig:tofu}a). The kernel has rank $\sim$520 per batch here, so
+$K=64$ removes only an eighth of the constrained directions, and the samples
+stay close to isotropic. The posterior's lead therefore needs a sketch near
+the rank. Where between 2.7 and 26 fine-tunes it passes the ensemble's
+ceiling of 0.81 is not yet measured.
 
 \section{Discussion}
 \label{sec:discussion}
@@ -450,8 +472,9 @@ matters less as the model grows.
   $+0.05$ to $+0.09$ over membership scores on held-out facts of known
   entities and survives rephrasing (Sec.~\ref{sec:wording}).} \\
 \textbf{Cost} & \multicolumn{2}{Y}{3.3--4.5 fine-tunes on well-fit models
-  (down from $\sim$250), but 55--96 in the undertrained regime where it
-  wins, because the Jacobian rank is high there (Sec.~\ref{sec:cost}).} \\
+  (down from $\sim$250), but 26--96 in the undertrained regime where it
+  wins, because the Jacobian rank is high there. A sketch truncated to one
+  fine-tune is cheap but only matches the ensemble (Sec.~\ref{sec:cost}).} \\
 \bottomrule
 \end{tabularx}
 \caption{Where the projected posterior helps. Numbers are within-entropy
@@ -485,9 +508,11 @@ AUROCs (Sec.~\ref{sec:setup}), mean of 3 corpora per model.}
     setting worth building the paper around (e.g.\ short continual or
     knowledge-injection fine-tunes), or should the paper lead with the
     method and present the map as its evaluation?
-  \item Is the high undertrained cost worth attacking, for example by
-    constraining on a subsample of tokens or a coarser cutoff, given that
-    it trades directly against the fit guarantee?
+  \item Is the high undertrained cost worth attacking further? Truncating
+    the sketch to one fine-tune only matches the ensemble, because the
+    constraints it drops are what carry the signal; the remaining options
+    (subsampling tokens, a coarser cutoff) trade directly against the fit
+    guarantee.
   \item The posterior and the ensemble catch different errors (near-miss
     vs first-token). Is a combined score worth a section, given that the
     combination adds $+0.025$ on errors where 8 more members add $0.002$

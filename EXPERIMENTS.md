@@ -1938,15 +1938,47 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
 
 ---
 
-## Pending
+## E52 The posterior on a budget of about one fine-tune
 
-- **E52 Posterior on a one-fine-tune budget** (`52_budget_sketch.lsf`,
-  job 30549390, submitted 2026-12-02). TOFU 3 epochs, SmolLM2-135M, corpora 1-3, E44/E45's
-  adapters. New options: `--dedupe` (TOFU's repeated pairs add identical
-  rows to J: same kernel from 1300 of 3000 sequences), `--store-basis`
-  (fixed sketch of K rows per batch, its row basis kept, so the sweeps are
-  matmuls; CPU smoke test: same samples to 1.6e-7, sweeps 63 s -> 0.08 s),
+- **Date / job.** 2026-12-02; `52_budget_sketch.lsf` (job 30549390), TOFU
+  3 epochs, SmolLM2-135M, corpora 1-3, E44/E45's adapters and eval
+  protocol. New options: `--dedupe` (TOFU repeats each trained pair; the
+  repeats add identical rows to J, so 1300 of 3000 sequences give the same
+  kernel), `--store-basis` (a fixed sketch of K rows per batch with its row
+  basis kept, so the sweeps are matmuls: 0.3 s instead of minutes),
   `--alpha-batches 16 --alpha-grid -2 2 17 --alpha-bisect 4` (alpha on ~20%
-  of the sequences). K = 8 / 16 / 32 / 64; element 4 = dedupe-only reference
-  on corpus 1 (should reproduce 0.923). Question: unseen AUROC vs cost in
-  fine-tunes, against E45's ensemble curve (ens2 0.765, ens8 0.808).
+  of the sequences, coarser search). Cost = (precompute + sweeps + alpha) /
+  one 3-epoch fine-tune on the same node (61-62 s); the kernel-residual
+  diagnostic is excluded. Files: `hpc_results/budget_{k8,k16,k32,k64}_{1,2,3}.json`,
+  `budget_ref_1.json`, `posterior_budget_*.json`.
+- **Results** (unseen within-entropy AUROC, corpora 1 / 2 / 3; baselines on the
+  same adapters: MAP 1-conf 0.655 / 0.680 / 0.642, isotropic 0.710 / 0.720 / 0.716):
+
+  | K (rows/batch) | cost (fine-tunes) | posterior | wrong | kernel residual |
+  |---|---|---|---|---|
+  | 8 | 0.77 | 0.722 / 0.724 / 0.726 | 0.45-0.57 | 3.3 |
+  | 16 | 0.95 | 0.732 / 0.732 / 0.733 | 0.45-0.56 | 3.1 |
+  | 32 | 1.56 | 0.749 / 0.749 / 0.749 | 0.45-0.55 | 2.8 |
+  | 64 | 2.66 | 0.776 / 0.773 / 0.779 | 0.43-0.53 | 2.3 |
+  | reference (dedupe, adaptive k, corpus 1) | 25.7 | 0.912 | 0.515 | 0.89 |
+  | E45 (no dedupe) | ~60 | 0.923 / 0.918 / 0.936 | | 0.41 |
+  | ensemble 2 / 4 / 8 / 48 (E44/E45) | 2 / 4 / 8 / 48 | 0.765 / 0.795 / 0.808 / 0.813 | | |
+
+  The reference keeps rank 42,500 (about 520 per batch of 16 sequences), so
+  K = 64 captures ~12% of it. Precompute is linear in K (~2.15 s per row of
+  sketch over all 82 batches); alpha costs 16-28 s.
+- **Showed.** Dedupe alone halves the full method's cost (60 -> 26
+  fine-tunes) at 0.912 vs 0.923. Under one fine-tune (K = 8-16) the posterior
+  gives 0.72-0.73: above MAP 1-conf (+0.06) and, slightly, isotropic noise
+  (+0.01), the only scores available at that cost, since an ensemble needs at
+  least 2 fine-tunes. From 1.5 to 2.7 fine-tunes it sits on the ensemble curve
+  (K = 64 at 2.66: 0.776; ensemble at 2.66 by interpolation ~0.777), not above
+  it. So the posterior's lead (0.91 vs 0.81) needs the sketch near the kernel's
+  rank. A truncated sketch removes few directions, which pushes the samples
+  toward isotropic, as top-k did on bio. Open: where between K = 64 (2.7
+  fine-tunes, 0.776) and adaptive (26, 0.912) the posterior crosses the
+  ensemble's ceiling of 0.813. K = 128-256 would cost ~5-10 fine-tunes.
+
+---
+
+## Pending

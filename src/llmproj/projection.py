@@ -198,7 +198,8 @@ def precompute_batch_pinv(
         projector is then V - (V Z^T) Z, the same matrix as
         V - J^T U diag(1/lam) U^T J V with U = S^T Q (docs/sketch_proof.md,
         Lemma 1), so every sweep is a matmul instead of a JVP and a VJP. Needs
-        the VJP-only route; total memory is capped by ``max_basis_gb``.
+        the VJP-only route. Bases are kept until their total reaches
+        ``max_basis_gb``; later batches sweep with JVPs (same projector).
     """
     factors: list[BatchFactor] = []
     basis_bytes = 0
@@ -238,12 +239,11 @@ def precompute_batch_pinv(
         basis = None
         if store_basis and kept_Y is not None:
             Y, Q = kept_Y
-            Z = (Q[:, keep] * inv_eigvals[keep].sqrt()).T @ Y  # (rank, P), orthonormal rows
-            basis = Z.to(space.dtype)
-            basis_bytes += basis.numel() * basis.element_size()
-            if basis_bytes > max_basis_gb * 1e9:
-                raise ValueError(f"stored bases exceed max_basis_gb={max_basis_gb}: "
-                                 "lower the sketch size or raise the cap")
+            nbytes = int(keep.sum()) * space.P * torch.finfo(space.dtype).bits // 8
+            if basis_bytes + nbytes <= max_basis_gb * 1e9:  # else: JVP sweeps for this batch
+                Z = (Q[:, keep] * inv_eigvals[keep].sqrt()).T @ Y  # (rank, P), orthonormal rows
+                basis = Z.to(space.dtype)
+                basis_bytes += nbytes
         factors.append(
             BatchFactor(
                 eigvecs=eigvecs.to(space.dtype),
@@ -572,6 +572,7 @@ def sample_projected_posterior(
         "sweep_seconds": sweep_seconds,
         "residual_seconds": residual_seconds,
         "stored_basis": any(fa.basis is not None for fa in factors),
+        "stored_basis_batches": sum(fa.basis is not None for fa in factors),
         "P": space.P,
         "alpha": alpha,
         "n_iterations": n_iterations,

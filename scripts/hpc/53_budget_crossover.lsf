@@ -1,0 +1,57 @@
+#!/bin/sh
+# E53: where does the budgeted posterior pass the ensemble's ceiling?
+# E52 on TOFU 3 epochs, SmolLM2-135M: a fixed sketch of K = 8-64 rows per
+# batch (0.8-2.7 fine-tunes) sat on the ensemble curve (0.72-0.78), the
+# dedupe-only adaptive run (~520 rows/batch, 26 fine-tunes) gave 0.912, and
+# the 48-member ensemble saturates at 0.813. Same setup as E52 with
+# K = 128, 256, 384. Stored bases need K x P floats per batch (~1 GB per 128
+# rows); past --max-basis-gb the remaining batches sweep with JVPs (same
+# projector, costlier sweeps), so the sweeps count toward the cost.
+#   1-3 K=128, 4-6 K=256, 7-9 K=384; corpus = (i-1) % 3 + 1.
+#   bsub < scripts/hpc/53_budget_crossover.lsf
+#BSUB -J "pb_cross[1-9]"
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=32GB]"
+#BSUB -W 4:00
+#BSUB -o logs/%J_%I_cross.out
+#BSUB -e logs/%J_%I_cross.err
+
+. scripts/hpc/env.sh
+
+i=$LSB_JOBINDEX
+s=$(( (i - 1) % 3 + 1 ))
+K=$(echo 128 256 384 | cut -d' ' -f$(( (i - 1) / 3 + 1 )))
+corpus=data/tofuh$s/corpus.json
+adapter=checkpoints/tofuh${s}_ep3_lora
+tag=budget_k${K}_$s
+samples=samples/posterior_$tag.pt
+ft() {  # seed, out
+    [ -f "$2/run.json" ] || uv run python scripts/finetune_lora.py \
+        --model HuggingFaceTB/SmolLM2-135M --dataset "$corpus" --split train \
+        --max-length 128 --batch-size 16 --epochs 3 --lr 1e-3 \
+        --lora-targets q_proj v_proj gate_proj up_proj down_proj \
+        --seed "$1" --out "$2"
+}
+ft 0 "$adapter"
+ft 99 "${adapter}_timing53_$i"  # the cost unit, on this node
+echo "=== corpus $s, K $K ==="
+
+[ -f "figures/$tag.json" ] && exit 0
+[ -f "$samples" ] || uv run python scripts/sample_posterior.py \
+    --loss-mode token --projector iterative --dataset "$corpus" --split train \
+    --n-train 100000 --max-length 128 --proj-batch-size 16 \
+    --n-samples 8 --n-iterations 5 --tol 0 --dedupe --alpha-tol 0.01 \
+    --save-methods projected_measured isotropic_measured \
+    --adapter "$adapter" --out "$samples" \
+    --sketch "$K" --sketch-step 0 --store-basis --max-sketch-gb 16 --max-basis-gb 55 \
+    --alpha-batches 16 --alpha-grid -2 2 17 --alpha-bisect 4
+uv run python scripts/evaluate_bio.py --corpus "$corpus" \
+    --adapter "$adapter" --max-length 128 --correct-frac 0.8 \
+    --samples "$samples" \
+    --methods token/isotropic_measured token/projected_measured \
+    --out "figures/$tag.json"
+cp "samples/posterior_$tag.json" figures/ 2>/dev/null || true
+[ "${KEEP:-0}" = 1 ] || rm -f "$samples"

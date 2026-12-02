@@ -529,3 +529,16 @@ def test_store_basis_needs_the_kept_sketch():
     with pytest.raises(ValueError):
         precompute_batch_pinv(f, theta, space, batches, progress=False, sketch=4,
                               oversample=2, sketch_step=0, max_sketch_gb=0, store_basis=True)
+
+
+def test_basis_cap_falls_back_to_jvp_sweeps():
+    """Past max_basis_gb a batch keeps no basis (JVP sweeps) instead of failing."""
+    space, theta, f, batches = _low_rank_toy()
+    kw = dict(progress=False, sketch=3, oversample=2, sketch_step=0, store_basis=True)
+    full = precompute_batch_pinv(f, theta, space, batches, **kw)
+    assert all(fa.basis is not None for fa in full)
+    none = precompute_batch_pinv(f, theta, space, batches, max_basis_gb=0.0, **kw)
+    assert all(fa.basis is None for fa in none)
+    one = full[0].basis.numel() * full[0].basis.element_size()
+    part = precompute_batch_pinv(f, theta, space, batches, max_basis_gb=one / 1e9, **kw)
+    assert [fa.basis is not None for fa in part] == [True] + [False] * (len(batches) - 1)

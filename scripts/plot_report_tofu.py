@@ -21,7 +21,7 @@ POST = "token/projected_measured MI"
 POST_E44 = "token/projected_alternating5_measured MI"
 ENS = "baseline/lora_ensemble MI"
 POST_COST = 60  # posterior wall time / one 3-epoch fine-tune, E45 (3673-3961 s / 61-63 s)
-C = {"post": "#2a78d6", "ens": "#6250d6", "map": "#8a8a8a"}
+C = {"post": "#257de0", "ens": "#f47230", "map": "#8a8a8a"}
 
 
 def load(p: Path) -> dict:

@@ -303,9 +303,25 @@ isotropic noise at the posterior's norm scores 0.750 on wrong.
 \label{tab:bio}
 \end{table}
 
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{fig_scale.pdf}
+\caption{Within-entropy AUROC against model size, mean of 3 corpora
+(Tables~\ref{tab:tofu} and~\ref{tab:bio}). SmolLM2 sizes are joined;
+the two Qwen models are open markers. (a) Undertrained: the posterior
+stays ahead of the ensemble at every size and family (TOFU was not run at
+360M; the 135M ensemble has 48 members at equal cost, the others 16).
+(b) Well fit, unseen facts: the ensemble's lead grows with size. (c) Well
+fit, wrong answers: the posterior's edge over the ensemble is small and
+gone by 1.7B; on Qwen it is ahead, but close to the MAP's confidence.}
+\label{fig:scale}
+\end{figure}
+
 \paragraph{Unseen facts.} On well-fit models the ensemble is the better
 coverage detector at every size, and its lead grows with scale (0.96 vs
-0.82 at 1.7B; Table~\ref{tab:bio}). Two members already beat the
+0.82 at 1.7B; Table~\ref{tab:bio}, Fig.~\ref{fig:scale}b), the opposite
+of the undertrained regime, where the posterior's lead holds at every size
+(Fig.~\ref{fig:scale}a). Two members already beat the
 posterior. The lead is not a norm effect: scaling the
 posterior up to the ensemble's distance breaks the fit and loses the
 signal, and a curved posterior that repairs the fit at larger

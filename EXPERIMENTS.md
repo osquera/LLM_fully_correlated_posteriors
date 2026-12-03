@@ -1984,9 +1984,10 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
 ## Pending
 
 - **E53 Budget crossover** (`53_budget_crossover.lsf`,
-  job 30554809, submitted 2026-12-02).
+  job 30554809, submitted 2026-12-02: 8 of 9 elements out of GPU memory
+  at `--max-basis-gb 55`; resubmitted at 35 GB with expandable segments).
   E52's setup with K = 128 / 256 / 384, corpora 1-3 (9 elements). Stored
-  bases now stop at `--max-basis-gb` (55) and the remaining batches sweep
+  bases now stop at `--max-basis-gb` (35) and the remaining batches sweep
   with JVPs instead of raising; `stored_basis_batches` in the info JSON.
   Question: at what cost (est. ~5 / 10 / 15 fine-tunes) does the posterior
   pass the ensemble's ceiling of 0.813 on unseen questions?

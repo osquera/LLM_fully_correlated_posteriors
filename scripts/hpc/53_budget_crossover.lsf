@@ -7,6 +7,9 @@
 # K = 128, 256, 384. Stored bases need K x P floats per batch (~1 GB per 128
 # rows); past --max-basis-gb the remaining batches sweep with JVPs (same
 # projector, costlier sweeps), so the sweeps count toward the cost.
+# First submission (job 30554809): 8 of 9 elements ran out of GPU memory at
+# a 55 GB cap (the VJPs need 3-5 GB more, fragmentation held 10-24 GB); now
+# 35 GB with expandable segments.
 #   1-3 K=128, 4-6 K=256, 7-9 K=384; corpus = (i-1) % 3 + 1.
 #   bsub < scripts/hpc/53_budget_crossover.lsf
 #BSUB -J "pb_cross[1-9]"
@@ -20,6 +23,7 @@
 #BSUB -e logs/%J_%I_cross.err
 
 . scripts/hpc/env.sh
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 i=$LSB_JOBINDEX
 s=$(( (i - 1) % 3 + 1 ))
@@ -46,7 +50,7 @@ echo "=== corpus $s, K $K ==="
     --n-samples 8 --n-iterations 5 --tol 0 --dedupe --alpha-tol 0.01 \
     --save-methods projected_measured isotropic_measured \
     --adapter "$adapter" --out "$samples" \
-    --sketch "$K" --sketch-step 0 --store-basis --max-sketch-gb 16 --max-basis-gb 55 \
+    --sketch "$K" --sketch-step 0 --store-basis --max-sketch-gb 16 --max-basis-gb 35 \
     --alpha-batches 16 --alpha-grid -2 2 17 --alpha-bisect 4
 uv run python scripts/evaluate_bio.py --corpus "$corpus" \
     --adapter "$adapter" --max-length 128 --correct-frac 0.8 \

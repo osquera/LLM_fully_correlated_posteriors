@@ -249,8 +249,9 @@ $[+0.170, +0.196]$.}
 the 3 corpora); the full posterior ($\sim$60 fine-tunes) is at 0.93, and
 26 fine-tunes with duplicate texts removed (diamond, corpus 1) give 0.91.
 Open squares: the posterior on a budget, a fixed sketch of $K$ rows per
-batch; under one fine-tune it beats the MAP's confidence (grey) but it
-follows the ensemble curve until the sketch approaches the rank. (b) Corpus 1 over training length: the posterior is flat at
+batch (rank $\sim$520); under one fine-tune it beats the MAP's confidence
+(grey), it follows the ensemble curve up to $K=64$, and from $K=128$
+(7 fine-tunes) it is above the ensemble's ceiling. (b) Corpus 1 over training length: the posterior is flat at
 0.92--0.98, while the ensemble rises from 0.81 to 0.99 and overtakes it
 between 5 and 8 epochs.}
 \label{fig:tofu}
@@ -405,7 +406,7 @@ setting & posterior setup & cost (fine-tunes) \\
 135M / 1.7B, bio & sketched, 5 sweeps & 3.3 / 4.5 \\
 135M / 1.7B, TOFU 2--3 ep & sketched, 5 sweeps & $\sim$55 / $\sim$96 \\
 135M, TOFU 3 ep & + duplicates removed & 26 \\
-135M, TOFU 3 ep & fixed sketch $K{=}8$ / 64, stored basis & 0.8 / 2.7 \\
+135M, TOFU 3 ep & fixed sketch $K{=}8$ / 64 / 128 / 384 & 0.8 / 2.7 / 7.1 / 16.7 \\
 \bottomrule
 \end{tabular}
 \caption{Posterior cost (8 samples: precompute, sweeps, $\alpha$ search) in
@@ -438,9 +439,14 @@ price. From $K=32$ to 64 (1.6--2.7 fine-tunes) it lies on the ensemble curve
 (0.776 at 2.7 against $\sim$0.777 for an interpolated ensemble), not above
 it (Fig.~\ref{fig:tofu}a). The kernel has rank $\sim$520 per batch here, so
 $K=64$ removes only an eighth of the constrained directions, and the samples
-stay close to isotropic. The posterior's lead therefore needs a sketch near
-the rank. Where between 2.7 and 26 fine-tunes it passes the ensemble's
-ceiling of 0.81 is not yet measured.
+stay close to isotropic. Larger sketches recover the signal steadily:
+$K=128$ gives 0.818 at 7 fine-tunes, already above the 48-member
+ensemble's ceiling (0.813) at a seventh of its cost; $K=256$ gives 0.875
+at 12 fine-tunes and $K=384$ (three quarters of the rank) 0.906 at 17,
+within 0.02 of the full posterior. On this setting the posterior thus
+beats any ensemble from about 7 fine-tunes on. At these sizes the stored
+bases no longer fit on one GPU, and the batches beyond a 35~GB cap sweep
+with JVPs, which is a quarter of the cost at $K=384$.
 
 \section{Discussion}
 \label{sec:discussion}
@@ -490,8 +496,9 @@ matters less as the model grows.
   entities and survives rephrasing (Sec.~\ref{sec:wording}).} \\
 \textbf{Cost} & \multicolumn{2}{Y}{3.3--4.5 fine-tunes on well-fit models
   (down from $\sim$250), but 26--96 in the undertrained regime where it
-  wins, because the Jacobian rank is high there. A sketch truncated to one
-  fine-tune is cheap but only matches the ensemble (Sec.~\ref{sec:cost}).} \\
+  wins, because the Jacobian rank is high there. A smaller sketch beats
+  every ensemble from $\sim$7 fine-tunes (0.82 vs 0.81) and reaches 0.91
+  at 17; below 3 it only matches the ensemble (Sec.~\ref{sec:cost}).} \\
 \bottomrule
 \end{tabularx}
 \caption{Where the projected posterior helps. Numbers are within-entropy
@@ -525,11 +532,11 @@ AUROCs (Sec.~\ref{sec:setup}), mean of 3 corpora per model.}
     setting worth building the paper around (e.g.\ short continual or
     knowledge-injection fine-tunes), or should the paper lead with the
     method and present the map as its evaluation?
-  \item Is the high undertrained cost worth attacking further? Truncating
-    the sketch to one fine-tune only matches the ensemble, because the
-    constraints it drops are what carry the signal; the remaining options
-    (subsampling tokens, a coarser cutoff) trade directly against the fit
-    guarantee.
+  \item How should cost be reported? With a sketch at a quarter to three
+    quarters of the rank the posterior beats any ensemble from about 7
+    fine-tunes, but the AUROC rises with the budget all the way to the full
+    rank. Is a budget curve (Fig.~\ref{fig:tofu}a) the right headline, or a
+    single recommended setting?
   \item The posterior and the ensemble catch different errors (near-miss
     vs first-token). Is a combined score worth a section, given that the
     combination adds $+0.025$ on errors where 8 more members add $0.002$

@@ -1981,13 +1981,45 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
 
 ---
 
-## Pending
+## E53 Budget crossover: where the posterior passes the ensemble
 
-- **E53 Budget crossover** (`53_budget_crossover.lsf`,
-  job 30554809, submitted 2026-12-02: 8 of 9 elements out of GPU memory
-  at `--max-basis-gb 55`; resubmitted at 35 GB with expandable segments as job 30560834).
-  E52's setup with K = 128 / 256 / 384, corpora 1-3 (9 elements). Stored
-  bases now stop at `--max-basis-gb` (35) and the remaining batches sweep
-  with JVPs instead of raising; `stored_basis_batches` in the info JSON.
-  Question: at what cost (est. ~5 / 10 / 15 fine-tunes) does the posterior
-  pass the ensemble's ceiling of 0.813 on unseen questions?
+- **Date / job.** 2026-12-03; `53_budget_crossover.lsf`. First submission
+  (job 30554809): 8 of 9 elements ran out of GPU memory with 55 GB of stored
+  bases (the VJPs need 3-5 GB more, fragmentation held 10-24 GB); the one
+  that finished is kept as `budget_k128_1_cap55.json`. Rerun as job 30560834
+  with `--max-basis-gb 35` and `expandable_segments`. E52's setup (TOFU 3
+  epochs, SmolLM2-135M, dedupe, 5 sweeps, alpha on 16 batches) with K = 128 /
+  256 / 384. Past the cap the remaining batches sweep with JVPs
+  (`stored_basis_batches` 34 / 17 / 11 of 82), so sweeps cost 148-222 s and
+  are counted. The timing fine-tunes were reused from the first submission
+  (their run.json existed), so the unit is E52's H100 fine-tune, 61-62 s.
+  Files: `hpc_results/budget_k{128,256,384}_{1,2,3}.json`, `posterior_budget_*`.
+- **Results** (unseen within-entropy AUROC, corpora 1 / 2 / 3; with E52 and E45):
+
+  | K | cost (fine-tunes) | posterior | mean | kernel residual |
+  |---|---|---|---|---|
+  | 64 (E52) | 2.7 | 0.776 / 0.773 / 0.779 | 0.776 | 2.3 |
+  | 128 | 7.1 | 0.820 / 0.811 / 0.823 | 0.818 | 1.7 |
+  | 256 | 12.2 | 0.876 / 0.867 / 0.882 | 0.875 | 0.97 |
+  | 384 | 16.7 | 0.907 / 0.895 / 0.917 | 0.906 | 0.63 |
+  | adaptive (E52 ref, corpus 1) | 25.7 | 0.912 | | 0.89 |
+  | ensemble 8 / 16 / 48 | 8 / 16 / 48 | 0.808 / 0.812 / 0.813 | | |
+
+  Isotropic 0.709-0.720 throughout; wrong-answer AUROC 0.43-0.59, as in
+  E44/E45 (underfitting errors). K = 128 at the 55 GB cap (54 of 82 bases
+  stored): sweeps 86 s instead of 148 s, cost 6.3 fine-tunes, AUROC 0.820.
+  Precompute is linear in K (~2.07 s per sketch row).
+- **Showed.** The budget curve leaves the ensemble curve at K = 128: 0.818
+  at 7 fine-tunes, already above the 48-member ensemble's ceiling (0.813),
+  i.e. at 1/7 of its cost, and above the 8-member ensemble at about the same
+  cost (0.808). The gap then widens: +0.06 over a 16-member ensemble at 12
+  fine-tunes (K = 256), +0.09 at 17 (K = 384), which is within 0.01-0.02 of
+  the full posterior at 26-60 fine-tunes. AUROC rises steadily as K grows
+  toward the per-batch rank (~520): the signal is in the constraints, and a
+  sketch at ~3/4 of the rank recovers almost all of it. The JVP fallback
+  sweeps are now 1/4 of the cost at K = 384; storing the bases in bf16 or on
+  the host would remove most of that.
+
+---
+
+## Pending

@@ -36,7 +36,7 @@ def sub_mean(rep, k, task="unseen"):
     return rep["subsets"]["baseline/lora_ensemble"][str(k)][task]["within_entropy"]["mean"]
 
 
-FT_SECONDS = {1: 61, 2: 62, 3: 62}  # E52 timing fine-tunes, same node
+FT_SECONDS = {1: 61, 2: 62, 3: 62}  # E52 timing fine-tunes (H100); E53 reused them
 
 
 def budget(d: Path, tag: str, s: int):
@@ -61,7 +61,7 @@ def main():
                     sub_mean(e45, 16), sub_mean(e45, 32), within(e45, ENS)])
         post.append(within(e45, POST))
     ens = np.array(ens)
-    ks = [8, 16, 32, 64]
+    ks = [8, 16, 32, 64, 128, 256, 384]
     bud = np.array([[budget(d, f"k{k}", s) for k in ks] for s in (1, 2, 3)])  # (corpus, K, [cost, auroc])
     bc, ba = bud[..., 0].mean(0), bud[..., 1].mean(0)
     ref_c, ref_a = budget(d, "ref", 1)

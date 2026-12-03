@@ -1,0 +1,68 @@
+#!/bin/sh
+# E54: E45's epoch sweep on corpora 2 and 3, so the "ensemble catches up as
+# the fit improves" panel (report Fig. 1b) rests on 3 corpora, not 1.
+# Identical to E45 elements 1-4 (5 / 8 / 12 / 20 epochs; MAP, 8 members,
+# sketched posterior at 5 sweeps, sketch 192 adaptive, no dedupe), so the
+# three corpora are comparable; 3 epochs is already in E45 (n48 files,
+# [8:0] subset). MAPs at 5 / 8 / 12 epochs are E44's if they exist.
+#   1-4  corpus tofuh2 at 5 / 8 / 12 / 20 epochs
+#   5-8  corpus tofuh3 at 5 / 8 / 12 / 20 epochs
+# ~3-4 h per element on an H100 (E45).
+#   bsub < scripts/hpc/54_tofu_epochs_corpora.lsf
+#BSUB -J "pb_tofuep[1-8]"
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=32GB]"
+#BSUB -W 12:00
+#BSUB -o logs/%J_%I_tofuep.out
+#BSUB -e logs/%J_%I_tofuep.err
+
+. scripts/hpc/env.sh
+
+FRAC=${FRAC:-0.8}
+i=$LSB_JOBINDEX
+s=$(( (i - 1) / 4 + 2 ))
+E=$(echo 5 8 12 20 | cut -d' ' -f$(( (i - 1) % 4 + 1 )))
+N=8
+tag=tofuh${s}_ep${E}_eval
+corpus=data/tofuh$s/corpus.json
+[ -f "$corpus" ] || uv run python scripts/make_tofu_corpus.py --seed "$s" \
+    --n-train 10 --n-heldout 5 --out "$corpus"
+ft() {  # epochs, seed, out
+    [ -f "$3/run.json" ] || uv run python scripts/finetune_lora.py \
+        --model HuggingFaceTB/SmolLM2-135M --dataset "$corpus" --split train \
+        --max-length 128 --batch-size 16 --epochs "$1" --lr 1e-3 \
+        --lora-targets q_proj v_proj gate_proj up_proj down_proj \
+        --seed "$2" --out "$3"
+}
+echo "=== corpus $s, $E epochs, $N members ==="
+
+adapter=checkpoints/tofuh${s}_ep${E}_lora
+samples=samples/posterior_$tag.pt
+baselines=samples/baselines_$tag.pt
+ft "$E" 0 "$adapter"
+ft "$E" 99 "${adapter}_timing"  # the cost unit, on this node
+members=""
+for m in $(seq 1 "$N"); do ft "$E" "$m" "${adapter}_ens$m"; members="$members ${adapter}_ens$m"; done
+
+[ -f "$samples" ] || uv run python scripts/sample_posterior.py \
+    --loss-mode token --projector iterative --dataset "$corpus" --split train \
+    --n-train 100000 --max-length 128 --proj-batch-size 16 \
+    --n-samples 8 --n-iterations 5 --tol 0 --sketch 192 \
+    --alpha-tol 0.01 --adapter "$adapter" --out "$samples"
+
+[ -f "$baselines" ] || uv run python scripts/build_baseline_samples.py \
+    --adapter "$adapter" --members $members --like "$samples" --dropconnect-p \
+    --out "$baselines"
+
+[ -f figures/$tag.json ] || uv run python scripts/evaluate_bio.py --corpus "$corpus" \
+    --adapter "$adapter" --max-length 128 --correct-frac "$FRAC" \
+    --samples "$samples" "$baselines" \
+    --methods token/isotropic_measured token/projected_measured baseline/lora_ensemble \
+    --subsets 2 4 --subset-methods baseline/lora_ensemble \
+    --out figures/$tag.json
+cp "samples/posterior_$tag.json" figures/ 2>/dev/null || true
+
+[ "${KEEP:-0}" = 1 ] || rm -f "$samples" "$baselines"

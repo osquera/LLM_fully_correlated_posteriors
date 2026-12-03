@@ -2023,3 +2023,11 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
 ---
 
 ## Pending
+
+- **E54 Epoch sweep on corpora 2-3** (`54_tofu_epochs_corpora.lsf`, not yet
+  submitted). E45's epoch sweep (5 / 8 / 12 / 20 epochs; MAP, 8 members,
+  sketched posterior at 5 sweeps, sketch 192, no dedupe) repeated on tofuh2
+  and tofuh3 (8 elements, ~3-4 h each), so report Fig. 1b shows 3 corpora
+  (per-corpus lines + mean) instead of corpus 1 alone. Question: does the
+  ensemble overtake the posterior between 5 and 8 epochs on every corpus?
+  Output `figures/tofuh{2,3}_ep{5,8,12,20}_eval.json`.

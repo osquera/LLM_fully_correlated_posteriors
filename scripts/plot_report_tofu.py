@@ -3,7 +3,8 @@
 (a) Unseen-probe AUROC against compute in fine-tunes: LoRA ensembles of
     2-48 members (E44, E45), the full posterior (~60 fine-tunes, E45) and the
     posterior on a budget (fixed sketch K = 8-64, E52; dedupe-only reference).
-(b) The same AUROC against training length (corpus 1, E45 epoch sweep).
+(b) The same AUROC against training length (E45 epoch sweep on corpus 1,
+    E54 on corpora 2-3; thin lines per corpus once all three exist).
 
   uv run python scripts/plot_report_tofu.py --dir hpc_results
 """
@@ -67,12 +68,19 @@ def main():
     ref_c, ref_a = budget(d, "ref", 1)
     mc0 = [within(load(d / f"tofuh_n48_eval{s}.json"), "MAP 1-conf") for s in (1, 2, 3)]
 
-    # (b) epoch sweep, corpus 1
+    # (b) epoch sweep: corpus 1 (E45), corpora 2-3 (E54) where present
     epochs = [3, 5, 8, 12, 20]
-    reps = [load(d / "tofuh_n48_eval1.json")] + [load(d / f"tofuh_ep{e}_eval.json") for e in epochs[1:]]
-    ens8 = [within(reps[0], "baseline/lora_ensemble[8:0] MI")] + [within(r, ENS) for r in reps[1:]]
-    pe = [within(r, POST) for r in reps]
-    mc = [within(r, "MAP 1-conf") for r in reps]
+    ep_file = lambda s, e: d / (f"tofuh_ep{e}_eval.json" if s == 1 else f"tofuh{s}_ep{e}_eval.json")  # noqa: E731
+    sweep = {}  # corpus -> (post, ens8, 1-conf) per epoch
+    for s in (1, 2, 3):
+        if not all(ep_file(s, e).exists() for e in epochs[1:]):
+            continue
+        reps = [load(d / f"tofuh_n48_eval{s}.json")] + [load(ep_file(s, e)) for e in epochs[1:]]
+        sweep[s] = np.array([[within(reps[0], "baseline/lora_ensemble[8:0] MI")] + [within(r, ENS) for r in reps[1:]],
+                             [within(r, POST) for r in reps],
+                             [within(r, "MAP 1-conf") for r in reps]])
+    sw = np.array(list(sweep.values()))  # (corpus, [ens8, post, 1-conf], epoch)
+    ens8, pe, mc = sw.mean(0)
 
     plt.rcParams.update({"font.size": 9})
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 2.8))
@@ -103,6 +111,10 @@ def main():
     a.set_ylim(0.6, 1.0)
     a.legend(frameon=False, loc="lower right", fontsize=7)
 
+    if len(sw) > 1:
+        for row in sw:
+            b.plot(epochs, row[1], color=C["post"], lw=0.8, alpha=0.35)
+            b.plot(epochs, row[0], color=C["ens"], lw=0.8, alpha=0.35)
     b.plot(epochs, pe, "o-", color=C["post"], lw=2, ms=4, label="posterior")
     b.plot(epochs, ens8, "o-", color=C["ens"], lw=2, ms=4, label="ensemble (8)")
     b.plot(epochs, mc, "o--", color=C["map"], lw=1.2, ms=3, label="MAP 1-conf")
@@ -126,6 +138,7 @@ def main():
     fig.savefig(Path(args.out).with_suffix(".png"), dpi=200, bbox_inches="tight")
     print("budget cost", bc.round(2), "auroc", ba.round(3), "ref", round(ref_c, 1), round(ref_a, 3))
     print("ens mean", ens.mean(0).round(3), "post", np.round(post, 3), np.mean(post).round(3))
+    print("epoch-sweep corpora", list(sweep))
     print("epochs post", np.round(pe, 3), "ens8", np.round(ens8, 3), "1-conf", np.round(mc, 3))
 
 

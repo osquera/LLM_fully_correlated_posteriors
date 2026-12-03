@@ -1985,7 +1985,7 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
 
 - **E53 Budget crossover** (`53_budget_crossover.lsf`,
   job 30554809, submitted 2026-12-02: 8 of 9 elements out of GPU memory
-  at `--max-basis-gb 55`; resubmitted at 35 GB with expandable segments).
+  at `--max-basis-gb 55`; resubmitted at 35 GB with expandable segments as job 30560834).
   E52's setup with K = 128 / 256 / 384, corpora 1-3 (9 elements). Stored
   bases now stop at `--max-basis-gb` (35) and the remaining batches sweep
   with JVPs instead of raising; `stored_basis_batches` in the info JSON.

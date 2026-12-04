@@ -72,12 +72,15 @@ def ft_seconds(m, s, logs: Path):
         return m["ft"][s]
     if m["ft"]:
         return m["ft"]
-    for log in sorted(logs.glob("*_sizes.out")):  # E55 budget element of this model / replication
-        t = log.read_text(errors="ignore")
-        if f"=== {m['hf']}, replication {s}, budget" in t:
-            got = re.findall(r"trained in (\d+)s", t)
-            if got:
-                return float(got[-1])
+    # E55 budget element of this model / replication (its timing run is the last
+    # fine-tune); else the E0 element, whose fine-tunes are all at E0 epochs
+    for header in (f"=== {m['hf']}, replication {s}, budget", f"=== {m['hf']}, replication {s}, {m['e0']} epochs,"):
+        for log in sorted(logs.glob("*_sizes.out")):
+            t = log.read_text(errors="ignore")
+            if header in t:
+                got = [float(x) for x in re.findall(r"trained in (\d+)s", t)]
+                if got:
+                    return got[-1] if "budget" in header else float(np.median(got))
     return None
 
 
@@ -193,6 +196,10 @@ def main():
     for ax in axes.flat:
         ax.spines[["top", "right"]].set_visible(False)
         ax.grid(axis="y", alpha=0.3)
+    for ax in axes[0]:  # at 1 epoch the ensemble can sit below chance
+        ax.set_ylim(0.4, 1.0)
+        ax.axhline(0.5, color="#000000", lw=0.6, ls=":", alpha=0.5)
+    for ax in axes[1]:
         ax.set_ylim(0.55, 1.0)
     axes[0, 0].set_ylabel("(a) unseen AUROC")
     axes[1, 0].set_ylabel("(b) unseen AUROC")

@@ -2073,7 +2073,18 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   at DTU, so pending elements were killed and resubmitted): 360M elements
   4-27 as job 30583313 (-W 8:00, %2), Qwen2.5 and 135M elements 55-108 as
   job 30583314 (-W 6:00, %2); 1.7B (28-54) and elements 1-3 stay in
-  30580431 (-W 24:00). TOFU, replications 1-3, SmolLM2-360M,
+  30580431 (-W 24:00).
+  First results (360M, replication 1; unseen within-entropy AUROC,
+  posterior / 8-member ensemble / MAP 1-conf): 1 epoch 0.837 / 0.444 /
+  0.519 (ensemble below chance); 2 epochs 0.871 / 0.665 / 0.639; 3 epochs
+  (E0) 0.924 / 0.816 / 0.694, ensemble 2 / 4 / 8 / 16 members 0.796 / 0.813 /
+  0.816 / 0.817, so as at 135M (0.926 vs 0.813) the ensemble saturates by 4
+  members, 0.11 below the posterior. Full posterior at E0: 5423 s projection
+  + 598 s alpha = 65 fine-tunes of 92 s (135M: 60). Wrong answers at E0:
+  posterior 0.499, ensemble 0.635 (the posterior's usual chance-level result
+  on wrong answers when undertrained). Elements 2-3 (1 and 2 epochs, 8
+  members) ran 2 h 28 min / 2 h 27 min: the posterior (~1.9 h) dominates,
+  so the 20-epoch elements should take ~4 h, inside their new 8 h limit. TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with
   trained accuracy <= 0.85). (a) Epoch sweep at 1 / 2 / 3 / 5 / 8 / 12 / 20

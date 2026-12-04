@@ -2061,7 +2061,8 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   `55_tofu_sizes.lsf`; jobs 30580414 (55a) and 30580415 (55, waits on
   55a), submitted 2026-12-04; 55 killed before it started: /work3 at
   189.7 of 200 GiB. Resubmitted with at most 8 elements at once and members
-  deleted after scoring, as job 30580425). TOFU, replications 1-3, SmolLM2-360M,
+  deleted after scoring, as job 30580431; duplicate submissions 30580415
+  and 30580425 killed). TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with
   trained accuracy <= 0.85). (a) Epoch sweep at 1 / 2 / 3 / 5 / 8 / 12 / 20

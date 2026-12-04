@@ -1,0 +1,123 @@
+#!/bin/sh
+# E55: report Figure 1 at SmolLM2-360M, SmolLM2-1.7B and Qwen2.5-0.5B
+# (135M: E44, E45, E52-E54). TOFU, replications 1-3, each model at its
+# undertrained epoch E0 (largest with trained accuracy <= 0.85: 1.7B and
+# Qwen2.5 = 2 (E48, E50); 360M from 55a).
+#   (a) epoch sweep: at 1, 2, 3, 5, 8, 12, 20 epochs (E0 among them) the MAP, a
+#       timing fine-tune, 8 members and the posterior at 5 sweeps (sketch
+#       192 adaptive, no dedupe), exactly as E45 / E54 at 135M.
+#       -> figures/<pref>_ep<E>_eval.json
+#   (b) at E0: 16 members (2/4/8/16 groups) and the full posterior
+#       (360M only; 1.7B / Qwen2.5 have them: tofuh1p7_eval<s>,
+#       tofuh_qw25_eval<s>) -> figures/<pref0>_eval<s>.json; and the budget
+#       curve as E52 / E53: dedupe, fixed sketch K = 16 / 64 / 128 / 256 /
+#       512 with stored bases, alpha on 16 batches
+#       -> figures/budget_<pref>_k<K>.json, cost unit a timing fine-tune on
+#       the same node.
+#   135M (block 4) only gets the 1- and 2-epoch points; the rest exists
+#       (E44, E45, E52-E54), so every model has the same epoch grid.
+# Elements: i = 1..108; model = (i-1)/27 (360M, 1.7B, Qwen2.5, 135M),
+# replication = (i-1)%27/9 + 1, slot = (i-1)%9: E0, 1, 2, 3, 5, 8, 12, 20,
+# budget. Slots already done, or equal to E0, exit at once. At 1 epoch the
+# models have learned little (trained accuracy ~0.4 at 1.7B): the far edge
+# of the undertrained regime.
+# Models must be in the HF cache (all three were used before).
+# Longest elements (1.7B, 20 epochs; 1.7B budget): ~10-12 h; ~70 of the
+# 108 elements do real work.
+#   j=$(bsub < scripts/hpc/55a_tofu_360m_epoch.lsf | grep -o '[0-9]\+' | head -1)
+#   bsub -w "done($j)" < scripts/hpc/55_tofu_sizes.lsf
+#BSUB -J "pb_sizes[1-108]"
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=48GB]"
+#BSUB -W 24:00
+#BSUB -o logs/%J_%I_sizes.out
+#BSUB -e logs/%J_%I_sizes.err
+
+. scripts/hpc/env.sh
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+FRAC=${FRAC:-0.8}
+i=$LSB_JOBINDEX
+mi=$(( (i - 1) / 27 ))
+s=$(( (i - 1) % 27 / 9 + 1 ))
+slot=$(( (i - 1) % 9 ))
+LORA="--lora-targets q_proj v_proj gate_proj up_proj down_proj"
+case $mi in
+    0) MODEL=HuggingFaceTB/SmolLM2-360M; pref=tofuh360_$s; e0eval=tofuh360_eval$s
+       E0=$(cat figures/tofuh360_${s}_E0.txt 2>/dev/null) || { echo "run 55a first"; exit 1; }
+       POST="--sketch 192"; MAXB=30; RB=16 ;;
+    1) MODEL=HuggingFaceTB/SmolLM2-1.7B; pref=tofuh1p7_$s; e0eval=tofuh1p7_eval$s; E0=2
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8"; MAXB=20; RB=8 ;;
+    2) MODEL=Qwen/Qwen2.5-0.5B; pref=tofuh_qw25_$s; e0eval=tofuh_qw25_eval$s; E0=2
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8"; MAXB=30; RB=8 ;;
+    3) MODEL=HuggingFaceTB/SmolLM2-135M; pref=tofuh$s; e0eval=tofuh_n48_eval$s; E0=3
+       POST="--sketch 192"; MAXB=35; RB=16
+       [ "$slot" = 1 ] || [ "$slot" = 2 ] || { echo "135M: only 1 and 2 epochs are new"; exit 0; } ;;
+esac
+corpus=data/tofuh$s/corpus.json
+[ -f "$corpus" ] || uv run python scripts/make_tofu_corpus.py --seed "$s" \
+    --n-train 10 --n-heldout 5 --out "$corpus"
+ft() {  # epochs, seed, out
+    [ -f "$3/run.json" ] || uv run python scripts/finetune_lora.py --model "$MODEL" \
+        --dataset "$corpus" --split train --max-length 128 --batch-size 16 --epochs "$1" \
+        --lr 1e-3 $LORA --seed "$2" --out "$3"
+}
+sample() {  # out, extra args...
+    o=$1; shift
+    [ -f "$o" ] || uv run python scripts/sample_posterior.py --base-model "$MODEL" \
+        --loss-mode token --projector iterative --dataset "$corpus" --split train \
+        --n-train 100000 --max-length 128 --proj-batch-size 16 \
+        --n-samples 8 --n-iterations 5 --tol 0 --alpha-tol 0.01 \
+        --adapter "$adapter" --out "$o" "$@"
+}
+
+if [ "$slot" -le 7 ]; then
+    # ---------------- (a) epoch sweep, and (b)'s ensemble curve at E0 ----------------
+    E=$(echo "$E0" 1 2 3 5 8 12 20 | cut -d' ' -f$((slot + 1)))
+    [ "$slot" -ge 1 ] && [ "$E" = "$E0" ] && { echo "epoch $E = E0: covered by slot 0"; exit 0; }
+    if [ "$slot" = 0 ]; then tag=$e0eval; N=16; SUB="2 4 8"; else tag=${pref}_ep${E}_eval; N=8; SUB="2 4"; fi
+    [ -f "figures/$tag.json" ] && { echo "figures/$tag.json exists"; exit 0; }
+    echo "=== $MODEL, replication $s, $E epochs, $N members ==="
+    adapter=checkpoints/${pref}_ep${E}_lora
+    samples=samples/posterior_$tag.pt
+    baselines=samples/baselines_$tag.pt
+    ft "$E" 0 "$adapter"
+    ft "$E" 99 "${adapter}_timing"
+    members=""
+    for m in $(seq 1 "$N"); do ft "$E" "$m" "${adapter}_ens$m"; members="$members ${adapter}_ens$m"; done
+    sample "$samples" $POST
+    [ -f "$baselines" ] || uv run python scripts/build_baseline_samples.py --base-model "$MODEL" \
+        --adapter "$adapter" --members $members --like "$samples" --dropconnect-p --out "$baselines"
+    uv run python scripts/evaluate_bio.py --corpus "$corpus" \
+        --base-model "$MODEL" --adapter "$adapter" --max-length 128 --correct-frac "$FRAC" \
+        --samples "$samples" "$baselines" \
+        --methods token/isotropic_measured token/projected_measured baseline/lora_ensemble \
+        --subsets $SUB --subset-methods baseline/lora_ensemble \
+        --out "figures/$tag.json"
+    cp "samples/posterior_$tag.json" figures/ 2>/dev/null || true
+    [ "${KEEP:-0}" = 1 ] || rm -f "$samples" "$baselines"
+else
+    # ---------------- (b) budget curve at E0 ----------------
+    adapter=checkpoints/${pref}_ep${E0}_lora
+    ft "$E0" 0 "$adapter"
+    ft "$E0" 199 "${adapter}_timing55"  # the cost unit, on this node
+    echo "=== $MODEL, replication $s, budget at $E0 epochs ==="
+    for K in 16 64 128 256 512; do
+        tag=budget_${pref}_k$K
+        [ -f "figures/$tag.json" ] && continue
+        samples=samples/posterior_$tag.pt
+        sample "$samples" --dedupe --sketch "$K" --sketch-step 0 --store-basis \
+            --max-sketch-gb 40 --max-basis-gb "$MAXB" --row-batch "$RB" \
+            --alpha-batches 16 --alpha-grid -2 2 17 --alpha-bisect 4 \
+            --save-methods projected_measured isotropic_measured
+        uv run python scripts/evaluate_bio.py --corpus "$corpus" \
+            --base-model "$MODEL" --adapter "$adapter" --max-length 128 --correct-frac "$FRAC" \
+            --samples "$samples" --methods token/isotropic_measured token/projected_measured \
+            --out "figures/$tag.json"
+        cp "samples/posterior_$tag.json" figures/ 2>/dev/null || true
+        [ "${KEEP:-0}" = 1 ] || rm -f "$samples"
+    done
+fi

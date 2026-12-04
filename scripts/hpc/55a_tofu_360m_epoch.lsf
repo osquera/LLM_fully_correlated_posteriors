@@ -1,0 +1,46 @@
+#!/bin/sh
+# E55 stage 1: SmolLM2-360M's undertrained epoch on TOFU (replications 1-3).
+# MAP at 1 / 2 / 3 / 5 / 8 epochs; E0 = the largest with trained-pair
+# accuracy <= 0.85 (E48 / E50's rule), written to
+# figures/tofuh360_${s}_E0.txt for 55_tofu_sizes.lsf. ~30 min per element.
+#   submitted together with 55 (see its header)
+#BSUB -J "pb_t360e[1-3]"
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=32GB]"
+#BSUB -W 3:00
+#BSUB -o logs/%J_%I_t360e.out
+#BSUB -e logs/%J_%I_t360e.err
+
+. scripts/hpc/env.sh
+
+MODEL=HuggingFaceTB/SmolLM2-360M
+FRAC=${FRAC:-0.8}
+s=$LSB_JOBINDEX
+corpus=data/tofuh$s/corpus.json
+[ -f "$corpus" ] || uv run python scripts/make_tofu_corpus.py --seed "$s" \
+    --n-train 10 --n-heldout 5 --out "$corpus"
+seen_acc() {
+    uv run python -c "import json,sys; r=json.load(open(sys.argv[1]))['report']['per_freq']; \
+s=[(v['n'],v['map_exact_acc']) for f,v in r.items() if int(f)>=1]; \
+print(round(sum(n*a for n,a in s)/sum(n for n,_ in s),3))" "$1"
+}
+E=""
+for ep in 1 2 3 5 8; do
+    a=checkpoints/tofuh360_${s}_ep${ep}_lora
+    [ -f "$a/run.json" ] || uv run python scripts/finetune_lora.py --model "$MODEL" \
+        --dataset "$corpus" --split train --max-length 128 --batch-size 16 --epochs "$ep" \
+        --lr 1e-3 --lora-targets q_proj v_proj gate_proj up_proj down_proj \
+        --seed 0 --out "$a"
+    m=figures/tofuh360_${s}_ep${ep}_map.json
+    [ -f "$m" ] || uv run python scripts/evaluate_bio.py --corpus "$corpus" \
+        --base-model "$MODEL" --adapter "$a" --max-length 128 --correct-frac "$FRAC" --out "$m"
+    acc=$(seen_acc "$m")
+    echo "epochs $ep: seen accuracy $acc"
+    awk "BEGIN{exit !($acc <= 0.85)}" && E=$ep
+done
+[ -n "$E" ] || E=1
+echo "$E" > figures/tofuh360_${s}_E0.txt
+echo "=== replication $s: E0 = $E ==="

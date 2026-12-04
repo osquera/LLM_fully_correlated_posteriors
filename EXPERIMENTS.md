@@ -2056,3 +2056,19 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
 ---
 
 ## Pending
+
+- **E55 Figure 1 at other model sizes** (`55a_tofu_360m_epoch.lsf` then
+  `55_tofu_sizes.lsf`, not yet submitted). TOFU, replications 1-3, SmolLM2-360M,
+  SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
+  Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with
+  trained accuracy <= 0.85). (a) Epoch sweep at 1 / 2 / 3 / 5 / 8 / 12 / 20
+  epochs (MAP, 8 members, posterior at 5 sweeps, sketch 192, no dedupe: as
+  E45 / E54), plus the 1- and 2-epoch points at 135M so every model has the
+  same grid. (b) At E0: 16 members and the full posterior (360M only; the
+  others exist) and the budget curve (dedupe, fixed K = 16 / 64 / 128 / 256 /
+  512, stored bases capped at 20-30 GB, alpha on 16 batches: as E52 / E53).
+  108 array elements, ~70 doing work, longest ~10-12 h; ~250 H100-hours.
+  Questions: does the posterior's undertrained lead, and the ensemble
+  catching up as the fit improves, hold at every size and in a second
+  family? Where does the budget curve cross the ensemble at each size?
+  Does the lead survive at 1 epoch, where the models have learned little?

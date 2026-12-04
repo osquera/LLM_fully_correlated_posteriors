@@ -247,19 +247,18 @@ $[+0.170, +0.196]$.}
 \begin{figure}[h]
 \centering
 \includegraphics[width=\textwidth]{fig_tofu.pdf}
-\caption{SmolLM2-135M on TOFU, unseen within-entropy AUROC. (a) At
-3 epochs the ensemble saturates at 0.81 from 8 members on; the full
-posterior ($\sim$60 fine-tunes) is at 0.93 (error bar: range over the
-replications). Open squares: the posterior on a budget, a fixed sketch of $K$ rows per
-batch (rank $\sim$520; duplicate training texts removed,
-Sec.~\ref{sec:cost}); under one fine-tune it beats the MAP's confidence
-(grey), it follows the ensemble curve up to $K=64$, and from $K=128$
-(7 fine-tunes) it is above the ensemble's ceiling. (b) Over training
-length: the posterior stays at
-0.93--0.97 on average, while the 8-member ensemble rises from 0.81 to 0.99;
-the two are level at 8 epochs, after which the ensemble is ahead by
-$\sim$0.02 and varies less between replications. Lines are means over the
-3 replications, bands their range.}
+\caption{SmolLM2-135M on TOFU, unseen within-entropy AUROC. (a) Over
+training length: the posterior stays at 0.93--0.97 on average, while the
+8-member ensemble rises from 0.81 to 0.99; the two are level at 8 epochs,
+after which the ensemble is ahead by $\sim$0.02 and varies less between
+replications. (b) At 3 epochs (grey in a): the ensemble saturates at 0.81
+from 8 members on; the full posterior ($\sim$60 fine-tunes) is at 0.93
+(error bar: range over the replications). Open squares: the posterior on a
+budget, a fixed sketch of $K$ rows per batch (rank $\sim$520; duplicate
+training texts removed, Sec.~\ref{sec:cost}); under one fine-tune it beats
+the MAP's confidence (grey), it follows the ensemble curve up to $K=64$,
+and from $K=128$ (7 fine-tunes) it is above the ensemble's ceiling. Lines
+are means over the 3 replications, bands their range.}
 \label{fig:tofu}
 \end{figure}
 
@@ -269,19 +268,20 @@ families (Table~\ref{tab:tofu}). It also adds the most to the softmax:
 logistic gain $+0.18$ against $+0.11$ for the 48-member ensemble at 135M,
 and $+0.14$ against $+0.04$ on Qwen2.5.
 
-Figure~\ref{fig:tofu}(a) shows that this is not a matter of ensemble size.
-The ensemble's signal saturates at 8 members, so spending the posterior's
-compute on 48 members does not close the gap. Panel (b) locates the
-effect: the posterior barely improves with training (0.93 at 3 epochs,
-0.96--0.97 from 8 on), the ensemble does (0.81 to 0.99). The two are level
-at 8 epochs on average, and from 12 epochs the ensemble is ahead by 0.02
-(0.983 vs 0.967 and 0.988 vs 0.968), as on the biographies
-(Sec.~\ref{sec:fit}). The crossing point varies between replications:
-between 5 and 8 epochs in one, after 8 in another, and in the third the two
-stay level to 20 epochs. Once the model is fit the posterior also varies
-more between replications (0.93--0.99 against 0.98--0.99; the wide blue
-band in Fig.~\ref{fig:tofu}b), so the ensemble's late lead is smaller than
-that spread.
+Figure~\ref{fig:tofu}(a) locates the effect in training length: the
+posterior barely improves with training (0.93 at 3 epochs, 0.96--0.97 from
+8 on), the ensemble does (0.81 to 0.99). The two are level at 8 epochs on
+average, and from 12 epochs the ensemble is ahead by 0.02 (0.983 vs 0.967
+and 0.988 vs 0.968), as on the biographies (Sec.~\ref{sec:fit}). The
+crossing point varies between replications: between 5 and 8 epochs in one,
+after 8 in another, and in the third the two stay level to 20 epochs. Once
+the model is fit the posterior also varies more between replications
+(0.93--0.99 against 0.98--0.99; the wide blue band), so the ensemble's late
+lead is smaller than that spread.
+
+Panel (b) shows that the early gap is not a matter of ensemble size. The
+ensemble's signal saturates at 8 members, so spending the posterior's
+compute on 48 members does not close it.
 
 The wrong-answer task in this regime is a negative result: the
 posterior's within-entropy AUROC is 0.49--0.62 and the ensemble's
@@ -436,7 +436,7 @@ the posterior wins, is expensive for two reasons. The fine-tunes are short
 43--74\% of the rows, against 14--24\% on well-fit models, so the sketch
 saves little: at 1.7B the TOFU posterior takes 18.8k~s against 5.8k~s on
 the biographies, while a TOFU fine-tune is $6\times$ cheaper. At equal
-cost the posterior still wins there (Fig.~\ref{fig:tofu}a), but in
+cost the posterior still wins there (Fig.~\ref{fig:tofu}b), but in
 absolute terms it costs 55--96 fine-tunes.
 
 Three changes that leave the method unchanged cut this further on TOFU at
@@ -450,7 +450,7 @@ posterior costs 0.8--1.0 fine-tunes and scores 0.72--0.73, above the MAP's
 confidence (0.66) and isotropic noise (0.72), the only alternatives at that
 price. From $K=32$ to 64 (1.6--2.7 fine-tunes) it lies on the ensemble curve
 (0.776 at 2.7 against $\sim$0.777 for an interpolated ensemble), not above
-it (Fig.~\ref{fig:tofu}a). The kernel has rank $\sim$520 per batch here, so
+it (Fig.~\ref{fig:tofu}b). The kernel has rank $\sim$520 per batch here, so
 $K=64$ removes only an eighth of the constrained directions, and the samples
 stay close to isotropic. Larger sketches recover the signal steadily:
 $K=128$ gives 0.818 at 7 fine-tunes, already above the 48-member
@@ -468,7 +468,7 @@ with JVPs, which is a quarter of the cost at $K=384$.
 decide which method works: whether the fine-tuned model has \emph{fit} its
 training data, and whether the question is about a fact that was
 \emph{never trained} or a trained fact the model gets \emph{wrong}. The
-posterior's signal is roughly constant across training (Fig.~\ref{fig:tofu}b);
+posterior's signal is roughly constant across training (Fig.~\ref{fig:tofu}a);
 what changes is the ensemble. Early in training, independent fine-tunes
 agree on half-learned and unseen facts alike, and only the posterior,
 constrained on exactly the tokens the model was fit to, separates them.
@@ -548,7 +548,7 @@ AUROCs (Sec.~\ref{sec:setup}), mean of 3 replications per model.}
   \item How should cost be reported? With a sketch at a quarter to three
     quarters of the rank the posterior beats any ensemble from about 7
     fine-tunes, but the AUROC rises with the budget all the way to the full
-    rank. Is a budget curve (Fig.~\ref{fig:tofu}a) the right headline, or a
+    rank. Is a budget curve (Fig.~\ref{fig:tofu}b) the right headline, or a
     single recommended setting?
   \item The posterior and the ensemble catch different errors (near-miss
     vs first-token). Is a combined score worth a section, given that the

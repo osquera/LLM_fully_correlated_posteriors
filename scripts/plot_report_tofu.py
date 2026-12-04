@@ -1,10 +1,10 @@
 """Report figure: undertrained TOFU (SmolLM2-135M).
 
-(a) Unseen-probe AUROC against compute in fine-tunes: LoRA ensembles of
+(b) Unseen-probe AUROC against compute in fine-tunes: LoRA ensembles of
     2-48 members (E44, E45), the full posterior (~60 fine-tunes, E45) and the
     posterior on a budget (fixed sketch K = 8-384, E52, E53). Lines are means
     over the 3 replications, bands their min-max.
-(b) The same AUROC against training length (E45 epoch sweep on corpus 1,
+(a) The same AUROC against training length (E45 epoch sweep on corpus 1,
     E54 on corpora 2-3), mean and min-max band.
 
   uv run python scripts/plot_report_tofu.py --dir hpc_results
@@ -83,7 +83,7 @@ def main():
     ens8, pe, mc = sw.mean(0)
 
     plt.rcParams.update({"font.size": 9})
-    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 2.8))
+    fig, (b, a) = plt.subplots(1, 2, figsize=(7.2, 2.8))  # b (epochs) left, a (compute) right
     # bands: min-max over the 3 replications
     a.fill_between(sizes, ens.min(0), ens.max(0), color=C["ens"], alpha=0.18, lw=0)
     a.plot(sizes, ens.mean(0), "o-", color=C["ens"], lw=2, ms=4, label="LoRA ensemble")
@@ -104,8 +104,7 @@ def main():
     a.annotate("60", (POST_COST, np.mean(post)), xytext=(-14, -3), textcoords="offset points", fontsize=8,
                color=C["post"])
     a.set_xlabel("compute (LoRA fine-tunes)")
-    a.set_ylabel("unseen AUROC (within entropy)")
-    a.set_title("(a) 3 epochs: AUROC vs compute", fontsize=9)
+    a.set_title("(b) 3 epochs: AUROC vs compute", fontsize=9)
     a.set_ylim(0.6, 1.0)
     a.legend(frameon=False, loc="lower right", fontsize=7)
 
@@ -116,14 +115,15 @@ def main():
     b.plot(epochs, ens8, "o-", color=C["ens"], lw=2, ms=4, label="ensemble (8)")
     b.plot(epochs, mc, "o--", color=C["map"], lw=1.2, ms=3, label="MAP 1-conf")
     b.axvspan(2.6, 3.6, color="#000000", alpha=0.06, lw=0)
-    b.text(3.05, 0.62, "panel (a)", ha="center", fontsize=7, color="#555555")
+    b.text(3.05, 0.62, "panel (b)", ha="center", fontsize=7, color="#555555")
     b.set_xscale("log")
     b.xaxis.set_minor_locator(plt.NullLocator())
     b.set_xticks(epochs)
     b.set_xticklabels([str(e) for e in epochs])
     b.set_xlabel("training epochs")
-    b.set_title("(b) the ensemble catches up as the fit improves", fontsize=9)
+    b.set_title("(a) the ensemble catches up as the fit improves", fontsize=9)
     b.set_ylim(0.6, 1.0)
+    b.set_ylabel("unseen AUROC (within entropy)")
     b.legend(frameon=False, loc="lower right")
 
     for ax in (a, b):

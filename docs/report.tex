@@ -274,7 +274,7 @@ at 8 epochs on average, and from 12 epochs the ensemble is ahead by 0.02
 (Sec.~\ref{sec:fit}). The crossing point varies with the corpus: between 5
 and 8 epochs on one, after 8 on another, and on the third the two stay
 level to 20 epochs. The posterior also varies more between corpora once the
-model is fit (0.93--0.99 against 0.98--0.99).
+model is fit (0.93--0.99 against 0.98--0.99; Fig.~\ref{fig:epochs} in Appendix~\ref{app:epochs}).
 
 The wrong-answer task in this regime is a negative result: the
 posterior's within-entropy AUROC is 0.49--0.62 and the ensemble's
@@ -694,6 +694,23 @@ where input distance is blind by construction.
     posterior is below the softmax on errors but the best unseen detector
     against 2 members.
 \end{itemize}
+
+\section{TOFU epoch sweep per corpus}
+\label{app:epochs}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{fig_epochs.pdf}
+\caption{SmolLM2-135M on TOFU, unseen within-entropy AUROC against training
+length, one panel per corpus (the means are Fig.~\ref{fig:tofu}b). Shading
+marks which detector is ahead. Posterior minus 8-member ensemble at 3 / 5 /
+8 / 12 / 20 epochs: corpus 1 $+0.11$ / $+0.04$ / $-0.02$ / $-0.01$ /
+$-0.05$; corpus 2 $+0.12$ / $+0.06$ / $+0.01$ / $-0.05$ / $-0.01$; corpus 3
+$+0.13$ / $+0.04$ / $+0.01$ / $+0.01$ / $0.00$. All three agree while the
+model is undertrained; once it is fit (8+ epochs, 0--1 errors on trained
+pairs) the gap is within $\pm0.05$ and changes sign between corpora.}
+\label{fig:epochs}
+\end{figure}
 
 \section{Datasets}
 \label{app:data}

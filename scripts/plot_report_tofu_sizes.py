@@ -1,0 +1,208 @@
+"""Report Figure 1 at four model sizes (TOFU, 3 replications; E44-E55).
+
+Top row, one panel per model: unseen within-entropy AUROC against training
+length (posterior, 8-member ensemble, MAP 1-conf), the undertrained epoch E0
+shaded. Bottom row: at E0, AUROC against compute in fine-tunes (ensembles of
+2-16 or 2-48 members, the posterior on a budget sketch, the full posterior).
+Lines are means over the replications present, bands their min-max. Files
+that do not exist yet (E55 still running) are skipped, so the figure fills
+in as results arrive.
+
+  uv run python scripts/plot_report_tofu_sizes.py --dir hpc_results
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import numpy as np
+
+POST = "token/projected_measured MI"
+ENS = "baseline/lora_ensemble MI"
+C = {"post": "#257de0", "ens": "#f47230", "map": "#8a8a8a"}
+EPOCHS = [1, 2, 3, 5, 8, 12, 20]
+REPS = (1, 2, 3)
+
+
+def ep135(s, e):
+    return f"tofuh_ep{e}_eval.json" if s == 1 and e >= 5 else f"tofuh{s}_ep{e}_eval.json"
+
+
+# name, E0, E0 eval, epoch eval, budget tag, posterior info at E0, budget K,
+# ensemble sizes at E0, fine-tune seconds at E0 (cost unit; None = from logs)
+MODELS = [
+    dict(name="SmolLM2-135M", e0=3, e0eval="tofuh_n48_eval{s}.json", ep=ep135,
+         budget="budget_k{K}_{s}", info=None, cost=60, Ks=[8, 16, 32, 64, 128, 256, 384],
+         sizes=[2, 4, 8, 16, 32, 48], ft={1: 61, 2: 62, 3: 62}),
+    dict(name="SmolLM2-360M", e0=3, e0eval="tofuh360_eval{s}.json", ep="tofuh360_{s}_ep{e}_eval.json",
+         budget="budget_tofuh360_{s}_k{K}", info="posterior_tofuh360_eval{s}.json", cost=None,
+         Ks=[16, 64, 128, 256, 512], sizes=[2, 4, 8, 16], ft=None),
+    dict(name="Qwen2.5-0.5B", e0=2, e0eval="tofuh_qw25_eval{s}.json", ep="tofuh_qw25_{s}_ep{e}_eval.json",
+         budget="budget_tofuh_qw25_{s}_k{K}", info="posterior_tofuh_qw25_{s}.json", cost=None,
+         Ks=[16, 64, 128, 256, 512], sizes=[2, 4, 8, 16], ft=67),
+    dict(name="SmolLM2-1.7B", e0=2, e0eval="tofuh1p7_eval{s}.json", ep="tofuh1p7_{s}_ep{e}_eval.json",
+         budget="budget_tofuh1p7_{s}_k{K}", info="posterior_tofuh1p7_{s}.json", cost=None,
+         Ks=[16, 64, 128, 256, 512], sizes=[2, 4, 8, 16], ft=196),
+]
+
+
+def rep(path: Path):
+    return json.loads(path.read_text())["report"] if path.exists() else None
+
+
+def within(r, name, task="unseen"):
+    return r["tasks"][task][name]["within_entropy"]
+
+
+def sub(r, k):
+    return r["subsets"]["baseline/lora_ensemble"][str(k)]["unseen"]["within_entropy"]["mean"]
+
+
+def fname(pattern, **kw):
+    return pattern(**kw) if callable(pattern) else pattern.format(**kw)
+
+
+def ft_seconds(m, s, logs: Path):
+    """Fine-tune seconds at E0: fixed, or the E55 budget element's timing run."""
+    if isinstance(m["ft"], dict):
+        return m["ft"][s]
+    if m["ft"]:
+        return m["ft"]
+    for log in sorted(logs.glob("*_sizes.out")):  # E55 budget element of this model / replication
+        t = log.read_text(errors="ignore")
+        if f"=== {m['hf']}, replication {s}, budget" in t:
+            got = re.findall(r"trained in (\d+)s", t)
+            if got:
+                return float(got[-1])
+    return None
+
+
+def band(ax, x, rows, color, **kw):
+    rows = np.array(rows)
+    if len(rows) > 1:
+        ax.fill_between(x, rows.min(0), rows.max(0), color=color, alpha=0.18, lw=0)
+    ax.plot(x, rows.mean(0), color=color, **kw)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dir", default="hpc_results")
+    ap.add_argument("--out", default="docs/fig_tofu_sizes.pdf")
+    args = ap.parse_args()
+    d = Path(args.dir)
+    hf = {"SmolLM2-135M": "HuggingFaceTB/SmolLM2-135M", "SmolLM2-360M": "HuggingFaceTB/SmolLM2-360M",
+          "Qwen2.5-0.5B": "Qwen/Qwen2.5-0.5B", "SmolLM2-1.7B": "HuggingFaceTB/SmolLM2-1.7B"}
+
+    plt.rcParams.update({"font.size": 8})
+    fig, axes = plt.subplots(2, 4, figsize=(7.2, 4.6), sharey="row")
+    for j, m in enumerate(MODELS):
+        m["hf"] = hf[m["name"]]
+        a, b = axes[0, j], axes[1, j]
+
+        # ---- (a) epoch sweep: every epoch with at least one replication ----
+        xs, vals = [], {"post": [], "ens": [], "map": []}
+        for e in EPOCHS:
+            rs = [rep(d / (fname(m["e0eval"], s=s) if e == m["e0"] else fname(m["ep"], s=s, e=e))) for s in REPS]
+            rs = [r for r in rs if r]
+            if not rs:
+                continue
+            ens_key = "baseline/lora_ensemble[8:0] MI" if e == m["e0"] else ENS
+            xs.append(e)
+            vals["post"].append([within(r, POST) for r in rs])
+            vals["ens"].append([within(r, ens_key) for r in rs])
+            vals["map"].append([within(r, "MAP 1-conf") for r in rs])
+        a.axvspan(m["e0"] * 0.87, m["e0"] * 1.15, color="#000000", alpha=0.06, lw=0)
+        for k, kw in (("post", dict(label="posterior")), ("ens", dict(label="ensemble (8)"))):
+            if not xs:
+                break
+            lo, mid, hi = ([min(v) for v in vals[k]], [np.mean(v) for v in vals[k]], [max(v) for v in vals[k]])
+            a.fill_between(xs, lo, hi, color=C[k], alpha=0.18, lw=0)
+            a.plot(xs, mid, "o-", color=C[k], lw=1.8, ms=3, **kw)
+        if xs:
+            a.plot(xs, [np.mean(v) for v in vals["map"]], "o--", color=C["map"], lw=1, ms=2.5, label="MAP 1-conf")
+        n_a = f"{len(xs)}/{len(EPOCHS)} epochs"
+        if len(xs) < len(EPOCHS):
+            a.text(0.97, 0.04, "E55 running", transform=a.transAxes, ha="right", va="bottom",
+                   fontsize=6, color="#999999")
+        a.set_xscale("log")
+        a.xaxis.set_minor_locator(plt.NullLocator())
+        a.set_xticks(EPOCHS)
+        a.set_xticklabels([str(e) for e in EPOCHS], fontsize=6.5)
+        a.set_title(m["name"], fontsize=8.5)
+        a.set_xlabel("training epochs")
+
+        # ---- (b) compute at E0 ----
+        ens_rows, post_pts, bud = [], [], []
+        for s in REPS:
+            r = rep(d / fname(m["e0eval"], s=s))
+            if r is None:
+                continue
+            sizes = m["sizes"]
+            if m["name"] == "SmolLM2-135M":  # 2 / 4 members in E44's file, 8-32 in E45's
+                r44 = rep(d / f"tofuh_eval{s}.json")
+                ens_rows.append([sub(r44, 2), sub(r44, 4)] + [sub(r, k) for k in (8, 16, 32)] + [within(r, ENS)])
+            else:
+                ens_rows.append([sub(r, k) for k in sizes[:-1]] + [within(r, ENS)])
+            ft = ft_seconds(m, s, d)
+            if m["cost"]:
+                post_pts.append((m["cost"], within(r, POST)))
+            elif m["info"] and (d / fname(m["info"], s=s)).exists() and ft:
+                t = json.loads((d / fname(m["info"], s=s)).read_text())["info"]["timings"]
+                post_pts.append(((t["projection"] + t["measure_alpha"]) / ft, within(r, POST)))
+            row = []
+            for K in m["Ks"]:
+                f, fi = d / f"{fname(m['budget'], s=s, K=K)}.json", d / f"posterior_{fname(m['budget'], s=s, K=K)}.json"
+                if f.exists() and fi.exists() and ft:
+                    t = json.loads(fi.read_text())["info"]["timings"]
+                    row.append(((t["precompute"] + t.get("sweeps", 0) + t["measure_alpha"]) / ft, within(rep(f), POST)))
+            if row:
+                bud.append(row)
+        if ens_rows:
+            band(b, m["sizes"], ens_rows, C["ens"], marker="o", ms=3, lw=1.8, label="ensemble")
+        if bud and len({len(r) for r in bud}) == 1:
+            bud = np.array(bud)
+            bc = bud[..., 0].mean(0)
+            if len(bud) > 1:
+                b.fill_between(bc, bud[..., 1].min(0), bud[..., 1].max(0), color=C["post"], alpha=0.18, lw=0)
+            b.plot(bc, bud[..., 1].mean(0), "s-", color=C["post"], lw=1.3, ms=3, mfc="white",
+                   label="posterior, budget")
+        elif j > 0:
+            b.text(0.97, 0.04, "E55 running", transform=b.transAxes, ha="right", va="bottom",
+                   fontsize=6, color="#999999")
+        if post_pts:
+            x, y = np.array(post_pts).T
+            b.errorbar([x.mean()], [y.mean()], yerr=[[y.mean() - y.min()], [y.max() - y.mean()]], fmt="*",
+                       color=C["post"], ms=9, capsize=2, label="posterior, full")
+            b.annotate(f"{x.mean():.0f}", (x.mean(), y.mean()), xytext=(-5, -11), textcoords="offset points",
+                       fontsize=6.5, color=C["post"], ha="center")
+        b.set_xscale("log", base=2)
+        ticks = [1, 4, 16, 64]
+        b.set_xticks(ticks)
+        b.set_xticklabels([str(t) for t in ticks], fontsize=6.5)
+        b.xaxis.set_minor_locator(plt.NullLocator())
+        b.set_xlim(0.5, 200)
+        b.set_title(f"{m['e0']} epochs (E0)", fontsize=8)
+        b.set_xlabel("compute (fine-tunes)")
+        print(m["name"], "epoch-sweep replications", n_a, "| E0 evals", len(ens_rows),
+              "| budget replications", len(bud), "| full-posterior cost", [round(p[0]) for p in post_pts])
+
+    for ax in axes.flat:
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(axis="y", alpha=0.3)
+        ax.set_ylim(0.55, 1.0)
+    axes[0, 0].set_ylabel("(a) unseen AUROC")
+    axes[1, 0].set_ylabel("(b) unseen AUROC")
+    axes[0, 0].legend(frameon=False, loc="lower left", fontsize=6.5)
+    axes[1, 0].legend(frameon=False, loc="lower right", fontsize=6.5)
+    fig.tight_layout()
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(args.out, bbox_inches="tight")
+    fig.savefig(Path(args.out).with_suffix(".png"), dpi=200, bbox_inches="tight")
+
+
+if __name__ == "__main__":
+    main()

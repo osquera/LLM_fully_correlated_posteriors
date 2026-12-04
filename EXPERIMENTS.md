@@ -2067,7 +2067,13 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   results already in hpc_results/): 180.3 of 200 GiB before E55 starts.
   Stage 1 done: 360M trained-pair accuracy at 1 / 2 / 3 / 5 / 8 epochs
   0.25 / 0.54-0.57 / 0.78-0.80 / 0.99 / 1.00 in all three replications, so
-  E0 = 3 (as 135M; 1.7B and Qwen2.5 reach it at 2). TOFU, replications 1-3, SmolLM2-360M,
+  E0 = 3 (as 135M; 1.7B and Qwen2.5 reach it at 2). Element 1 (360M
+  replication 1 at E0: 16 members + full posterior) ran 2 h 51 min
+  (10283 s). Shorter run limits for faster scheduling (bmod is admin-only
+  at DTU, so pending elements were killed and resubmitted): 360M elements
+  4-27 as job 30583313 (-W 8:00, %2), Qwen2.5 and 135M elements 55-108 as
+  job 30583314 (-W 6:00, %2); 1.7B (28-54) and elements 1-3 stay in
+  30580431 (-W 24:00). TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with
   trained accuracy <= 0.85). (a) Epoch sweep at 1 / 2 / 3 / 5 / 8 / 12 / 20

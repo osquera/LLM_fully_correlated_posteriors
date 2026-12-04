@@ -2064,7 +2064,10 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   deleted after scoring, as job 30580431; duplicate submissions 30580415
   and 30580425 killed). Freed 9.7 GB on /work3 first (bagged members of
   E49 / E50, Qwen3 TOFU members, old sample .pt files of E28-E38; all
-  results already in hpc_results/): 180.3 of 200 GiB before E55 starts. TOFU, replications 1-3, SmolLM2-360M,
+  results already in hpc_results/): 180.3 of 200 GiB before E55 starts.
+  Stage 1 done: 360M trained-pair accuracy at 1 / 2 / 3 / 5 / 8 epochs
+  0.25 / 0.54-0.57 / 0.78-0.80 / 0.99 / 1.00 in all three replications, so
+  E0 = 3 (as 135M; 1.7B and Qwen2.5 reach it at 2). TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with
   trained accuracy <= 0.85). (a) Epoch sweep at 1 / 2 / 3 / 5 / 8 / 12 / 20

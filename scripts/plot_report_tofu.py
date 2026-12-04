@@ -2,9 +2,10 @@
 
 (a) Unseen-probe AUROC against compute in fine-tunes: LoRA ensembles of
     2-48 members (E44, E45), the full posterior (~60 fine-tunes, E45) and the
-    posterior on a budget (fixed sketch K = 8-64, E52; dedupe-only reference).
+    posterior on a budget (fixed sketch K = 8-384, E52, E53). Lines are means
+    over the 3 replications, bands their min-max.
 (b) The same AUROC against training length (E45 epoch sweep on corpus 1,
-    E54 on corpora 2-3; thin lines per corpus once all three exist).
+    E54 on corpora 2-3), mean and min-max band.
 
   uv run python scripts/plot_report_tofu.py --dir hpc_results
 """
@@ -65,7 +66,6 @@ def main():
     ks = [8, 16, 32, 64, 128, 256, 384]
     bud = np.array([[budget(d, f"k{k}", s) for k in ks] for s in (1, 2, 3)])  # (corpus, K, [cost, auroc])
     bc, ba = bud[..., 0].mean(0), bud[..., 1].mean(0)
-    ref_c, ref_a = budget(d, "ref", 1)
     mc0 = [within(load(d / f"tofuh_n48_eval{s}.json"), "MAP 1-conf") for s in (1, 2, 3)]
 
     # (b) epoch sweep: corpus 1 (E45), corpora 2-3 (E54) where present
@@ -84,17 +84,15 @@ def main():
 
     plt.rcParams.update({"font.size": 9})
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 2.8))
-    for row in ens:
-        a.plot(sizes, row, color=C["ens"], lw=0.8, alpha=0.35)
+    # bands: min-max over the 3 replications
+    a.fill_between(sizes, ens.min(0), ens.max(0), color=C["ens"], alpha=0.18, lw=0)
     a.plot(sizes, ens.mean(0), "o-", color=C["ens"], lw=2, ms=4, label="LoRA ensemble")
+    a.fill_between(bc, bud[..., 1].min(0), bud[..., 1].max(0), color=C["post"], alpha=0.18, lw=0)
     a.plot(bc, ba, "s-", color=C["post"], lw=1.5, ms=3.5, mfc="white", label="posterior, budget sketch")
     for k, x, y in zip(ks, bc, ba):
         a.annotate(f"K={k}", (x, y), xytext=(-4, 6), textcoords="offset points", fontsize=6.5, color=C["post"],
                    ha="right" if k == 8 else "center")
     a.plot([1], [np.mean(mc0)], "o", color=C["map"], ms=4, label="MAP 1-conf (one fine-tune)")
-    a.plot([ref_c], [ref_a], "D", color=C["post"], ms=5, mfc="white")
-    a.annotate("dedupe", (ref_c, ref_a), xytext=(0, -11), textcoords="offset points", fontsize=6.5,
-               color=C["post"], ha="center")
     a.errorbar([POST_COST], [np.mean(post)], yerr=[[np.mean(post) - min(post)], [max(post) - np.mean(post)]],
                fmt="*", color=C["post"], ms=11, capsize=3, label="posterior, full")
     a.set_xscale("log", base=2)
@@ -112,9 +110,8 @@ def main():
     a.legend(frameon=False, loc="lower right", fontsize=7)
 
     if len(sw) > 1:
-        for row in sw:
-            b.plot(epochs, row[1], color=C["post"], lw=0.8, alpha=0.35)
-            b.plot(epochs, row[0], color=C["ens"], lw=0.8, alpha=0.35)
+        b.fill_between(epochs, sw[:, 1].min(0), sw[:, 1].max(0), color=C["post"], alpha=0.18, lw=0)
+        b.fill_between(epochs, sw[:, 0].min(0), sw[:, 0].max(0), color=C["ens"], alpha=0.18, lw=0)
     b.plot(epochs, pe, "o-", color=C["post"], lw=2, ms=4, label="posterior")
     b.plot(epochs, ens8, "o-", color=C["ens"], lw=2, ms=4, label="ensemble (8)")
     b.plot(epochs, mc, "o--", color=C["map"], lw=1.2, ms=3, label="MAP 1-conf")
@@ -136,7 +133,7 @@ def main():
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight")
     fig.savefig(Path(args.out).with_suffix(".png"), dpi=200, bbox_inches="tight")
-    print("budget cost", bc.round(2), "auroc", ba.round(3), "ref", round(ref_c, 1), round(ref_a, 3))
+    print("budget cost", bc.round(2), "auroc", ba.round(3))
     print("ens mean", ens.mean(0).round(3), "post", np.round(post, 3), np.mean(post).round(3))
     print("epoch-sweep corpora", list(sweep))
     print("epochs post", np.round(pe, 3), "ens8", np.round(ens8, 3), "1-conf", np.round(mc, 3))

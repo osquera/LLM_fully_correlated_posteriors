@@ -22,11 +22,14 @@
 # models have learned little (trained accuracy ~0.4 at 1.7B): the far edge
 # of the undertrained regime.
 # Models must be in the HF cache (all three were used before).
+# Disk: /work3 is nearly full, so at most 8 elements run at once (%8) and
+# ensemble members are deleted once their eval JSON exists (~1-2 GB of
+# samples per running element, ~3 GB of checkpoints kept in total).
 # Longest elements (1.7B, 20 epochs; 1.7B budget): ~10-12 h; ~70 of the
 # 108 elements do real work.
 #   j=$(bsub < scripts/hpc/55a_tofu_360m_epoch.lsf | grep -o '[0-9]\+' | head -1)
 #   bsub -w "done($j)" < scripts/hpc/55_tofu_sizes.lsf
-#BSUB -J "pb_sizes[1-108]"
+#BSUB -J "pb_sizes[1-108]%8"
 #BSUB -q gpuh100
 #BSUB -gpu "num=1:mode=exclusive_process"
 #BSUB -n 4
@@ -99,6 +102,9 @@ if [ "$slot" -le 7 ]; then
         --out "figures/$tag.json"
     cp "samples/posterior_$tag.json" figures/ 2>/dev/null || true
     [ "${KEEP:-0}" = 1 ] || rm -f "$samples" "$baselines"
+    # /work3 is nearly full: once scored, members are only needed as the eval
+    # JSON's numbers; keep the MAP and the timing run
+    [ -f "figures/$tag.json" ] && [ "${KEEP:-0}" != 1 ] && for m in $(seq 1 "$N"); do rm -rf "${adapter}_ens$m"; done
 else
     # ---------------- (b) budget curve at E0 ----------------
     adapter=checkpoints/${pref}_ep${E0}_lora

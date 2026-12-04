@@ -2062,7 +2062,9 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   55a), submitted 2026-12-04; 55 killed before it started: /work3 at
   189.7 of 200 GiB. Resubmitted with at most 8 elements at once and members
   deleted after scoring, as job 30580431; duplicate submissions 30580415
-  and 30580425 killed). TOFU, replications 1-3, SmolLM2-360M,
+  and 30580425 killed). Freed 9.7 GB on /work3 first (bagged members of
+  E49 / E50, Qwen3 TOFU members, old sample .pt files of E28-E38; all
+  results already in hpc_results/): 180.3 of 200 GiB before E55 starts. TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with
   trained accuracy <= 0.85). (a) Epoch sweep at 1 / 2 / 3 / 5 / 8 / 12 / 20

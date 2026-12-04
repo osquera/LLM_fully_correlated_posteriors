@@ -2022,12 +2022,37 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
 
 ---
 
-## Pending
+## E54 Epoch sweep on corpora 2-3
 
-- **E54 Epoch sweep on corpora 2-3** (`54_tofu_epochs_corpora.lsf`,
-  job 30563862, submitted 2026-12-03). E45's epoch sweep (5 / 8 / 12 / 20 epochs; MAP, 8 members,
-  sketched posterior at 5 sweeps, sketch 192, no dedupe) repeated on tofuh2
-  and tofuh3 (8 elements, ~3-4 h each), so report Fig. 1b shows 3 corpora
-  (per-corpus lines + mean) instead of corpus 1 alone. Question: does the
-  ensemble overtake the posterior between 5 and 8 epochs on every corpus?
-  Output `figures/tofuh{2,3}_ep{5,8,12,20}_eval.json`.
+- **Date / job.** 2026-12-03 to 12-04; `54_tofu_epochs_corpora.lsf` (job
+  30563862), all 8 elements completed (1.4-2.2 h each). E45's epoch sweep
+  (MAP, 8 members, sketched posterior at 5 sweeps, sketch 192, no dedupe)
+  on tofuh2 and tofuh3 at 5 / 8 / 12 / 20 epochs
+  (`tofuh{2,3}_ep{5,8,12,20}_eval.json`); 3 epochs from E45's n48 files
+  ([8:0] subset), corpus 1 from E45.
+- **Results** (unseen within-entropy AUROC, post / ens8, corpora 1 / 2 / 3):
+
+  | epochs | corpus 1 | corpus 2 | corpus 3 | mean post | mean ens8 | mean MAP 1-conf |
+  |---|---|---|---|---|---|---|
+  | 3 | 0.923 / 0.809 | 0.918 / 0.797 | 0.936 / 0.810 | **0.926** | 0.805 | 0.659 |
+  | 5 | 0.947 / 0.911 | 0.960 / 0.901 | 0.955 / 0.916 | **0.954** | 0.909 | 0.751 |
+  | 8 | 0.947 / 0.967 | 0.979 / 0.966 | 0.966 / 0.959 | 0.964 | 0.964 | 0.851 |
+  | 12 | 0.977 / 0.984 | 0.931 / 0.983 | 0.992 / 0.981 | 0.967 | **0.983** | 0.824 |
+  | 20 | 0.943 / 0.988 | 0.976 / 0.990 | 0.985 / 0.986 | 0.968 | **0.988** | 0.883 |
+
+  Errors on trained probes: 45-66 at 5 epochs, 0-1 from 8 on. Wrong at 5
+  epochs: post 0.30-0.55, ens8 0.54-0.68 (corpus 1 0.553 / 0.675).
+- **Showed.** On all three corpora the posterior is well ahead at 3 epochs
+  (+0.11-0.12) and still ahead at 5 (+0.04-0.06); the ensemble closes the
+  gap by 8 epochs (level on average, 0.964 both). From 12 epochs it is ahead
+  by ~0.02 on average, but the crossing varies: corpus 1 between 5 and 8
+  epochs (E45), corpus 2 between 8 and 12, corpus 3 not at all (level or
+  posterior ahead to 20). Once fit, the posterior varies more between
+  corpora (0.93-0.99) than the ensemble (0.98-0.99). E45's corpus-1 reading
+  ("overtakes between 5 and 8") was one corpus's crossing; the robust claim
+  is "the ensemble catches up as the fit tightens and is level or slightly
+  ahead once the model is fit". Report Fig. 1b now shows all 3 corpora.
+
+---
+
+## Pending

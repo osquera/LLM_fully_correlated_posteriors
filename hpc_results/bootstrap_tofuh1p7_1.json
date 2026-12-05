@@ -1,0 +1,102 @@
+{
+  "evals": [
+    "hpc_results/tofuh1p7_eval1.json"
+  ],
+  "ref": "token/projected_measured MI",
+  "tasks": {
+    "unseen": {
+      "per_replication": [
+        {
+          "n_pos": 1250,
+          "n_neg": 1300,
+          "token/projected_measured MI": 0.9098428533731927,
+          "baseline/lora_ensemble[2:0] MI": 0.6925103355356887,
+          "baseline/lora_ensemble[8:0] MI": 0.7241768811167975,
+          "baseline/lora_ensemble MI": 0.7217255337728151,
+          "MAP 1-conf": 0.6738710680340243
+        }
+      ],
+      "gaps": {
+        "baseline/lora_ensemble[2:0] MI": {
+          "mean": 0.21733251783750396,
+          "ci95": [
+            0.19836679030012766,
+            0.2361029452801281
+          ],
+          "p_le_0": 0.0
+        },
+        "baseline/lora_ensemble[8:0] MI": {
+          "mean": 0.18566597225639525,
+          "ci95": [
+            0.16793930023748377,
+            0.20356234972674733
+          ],
+          "p_le_0": 0.0
+        },
+        "baseline/lora_ensemble MI": {
+          "mean": 0.18811731960037759,
+          "ci95": [
+            0.17115272642464407,
+            0.20610685765868184
+          ],
+          "p_le_0": 0.0
+        },
+        "MAP 1-conf": {
+          "mean": 0.2359717853391684,
+          "ci95": [
+            0.20990561556880738,
+            0.2587300911326615
+          ],
+          "p_le_0": 0.0
+        }
+      }
+    },
+    "wrong": {
+      "per_replication": [
+        {
+          "n_pos": 331,
+          "n_neg": 969,
+          "token/projected_measured MI": 0.4812653085523754,
+          "baseline/lora_ensemble[2:0] MI": 0.49066876516227137,
+          "baseline/lora_ensemble[8:0] MI": 0.4246898366186452,
+          "baseline/lora_ensemble MI": 0.4129136371750613,
+          "MAP 1-conf": 0.7602474193028292
+        }
+      ],
+      "gaps": {
+        "baseline/lora_ensemble[2:0] MI": {
+          "mean": -0.009403456609895944,
+          "ci95": [
+            -0.1666930798295048,
+            0.20330941965593433
+          ],
+          "p_le_0": 0.459
+        },
+        "baseline/lora_ensemble[8:0] MI": {
+          "mean": 0.05657547193373025,
+          "ci95": [
+            -0.05045882716173164,
+            0.21410404227164775
+          ],
+          "p_le_0": 0.087
+        },
+        "baseline/lora_ensemble MI": {
+          "mean": 0.06835167137731413,
+          "ci95": [
+            -0.031608868355728396,
+            0.2083892036482428
+          ],
+          "p_le_0": 0.057
+        },
+        "MAP 1-conf": {
+          "mean": -0.2789821107504538,
+          "ci95": [
+            -0.39016777654506535,
+            -0.1303026696484502
+          ],
+          "p_le_0": 1.0
+        }
+      }
+    }
+  }
+}

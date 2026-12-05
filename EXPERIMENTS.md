@@ -2084,7 +2084,21 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   posterior 0.499, ensemble 0.635 (the posterior's usual chance-level result
   on wrong answers when undertrained). Elements 2-3 (1 and 2 epochs, 8
   members) ran 2 h 28 min / 2 h 27 min: the posterior (~1.9 h) dominates,
-  so the 20-epoch elements should take ~4 h, inside their new 8 h limit. TOFU, replications 1-3, SmolLM2-360M,
+  so the 20-epoch elements should take ~4 h, inside their new 8 h limit.
+  1.7B replication 1 epoch sweep (posterior / ensemble 8 / MAP 1-conf,
+  unseen): 1 epoch 0.763 / 0.441 / 0.564; 2 (E0, from E48) 0.910 / 0.724 /
+  0.674; 3 0.938 / 0.828 / 0.756; 5 0.961 / 0.901 / 0.668; 8 0.852 / 0.873 /
+  0.692; 12 0.972 / 0.945 / 0.698. The posterior leads at every epoch but 8
+  (a single-replication dip, as 135M corpus 3 had; wait for replications
+  2-3). Wrong answers are uninformative from 5 epochs on: 0-1 wrong answers
+  of 1300, so their AUROC (0.000 / 0.008 / 0.992) is noise. 1.7B budget
+  curve, replication 1 (cost unit: timing fine-tune 201 s): K = 16 0.773 at
+  5.1 fine-tunes, K = 64 0.805 at 11.4, already above every ensemble size
+  (0.70-0.71). 1.7B elements take 6-8 h (fine-tunes 95 s per epoch,
+  posterior 3.4-5.7 h, precompute falling with epochs). Queue: no per-user
+  limit (busers JL/U empty); gpuh100 had 812 pending vs 32 running on
+  2026-12-05, gpua100 / gpul40s twice as congested per running job, so the
+  elements stay on gpuh100. TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with
   trained accuracy <= 0.85). (a) Epoch sweep at 1 / 2 / 3 / 5 / 8 / 12 / 20

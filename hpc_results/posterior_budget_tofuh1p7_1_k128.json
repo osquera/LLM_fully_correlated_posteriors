@@ -1,0 +1,103 @@
+{
+  "info": {
+    "kernel_dim_est": 7461261.1875,
+    "kernel_residual_mean": 0.5156403034925461,
+    "kernel_residual_max": 0.524021565914154,
+    "precompute_seconds": 1851.9432939998806,
+    "sweep_seconds": 1330.3965140040964,
+    "residual_seconds": 154.00979520892724,
+    "stored_basis": true,
+    "stored_basis_batches": 5,
+    "P": 7471104,
+    "alpha": 1.0,
+    "n_iterations": 5,
+    "solver": "alternating",
+    "n_rows": 105420,
+    "n_target_tokens": 70527,
+    "loss_mode": "token",
+    "loss_on": "all",
+    "projector": "iterative",
+    "kernel_dim": 7461261.1875,
+    "alphas": {
+      "measured": 527741.9511969573,
+      "closed_form": 2.0398923975703944
+    },
+    "alpha_tol_nats": 0.004305567145347596,
+    "radii": [
+      6.042963746326519,
+      5.6234130859375,
+      5.6234130859375,
+      4.697588739192446,
+      4.470855354642642,
+      3.7600646512102753,
+      3.7600646512102753,
+      3.7600646512102753
+    ],
+    "norms": {
+      "projected_measured": 3.759308338165283,
+      "isotropic_measured": 3.7614262104034424
+    },
+    "theta_norm_sq": 4825.16259765625,
+    "timings": {
+      "projection": 3336.5305021188688,
+      "precompute": 1851.9432939998806,
+      "sweeps": 1330.3965140040964,
+      "residual": 154.00979520892724,
+      "measure_alpha": 125.13123794691637
+    }
+  },
+  "args": {
+    "base_model": "HuggingFaceTB/SmolLM2-1.7B",
+    "adapter": "checkpoints/tofuh1p7_1_ep2_lora",
+    "include": [
+      "lora_A",
+      "lora_B"
+    ],
+    "prior_scale": "none",
+    "dataset": "data/tofuh1/corpus.json",
+    "split": "train",
+    "text_field": "text",
+    "max_length": 128,
+    "n_train": 100000,
+    "proj_batch_size": 16,
+    "loss_mode": "token",
+    "loss_on": "all",
+    "projector": "iterative",
+    "max_gb": 8.0,
+    "n_samples": 8,
+    "n_iterations": 5,
+    "solver": "alternating",
+    "snapshots": [],
+    "tol": 0.0,
+    "rtol": 1e-06,
+    "no_acceleration": false,
+    "vec_batch": null,
+    "row_batch": 8,
+    "sketch": 128,
+    "max_sketch_gb": 40.0,
+    "sketch_step": 0,
+    "store_basis": true,
+    "max_basis_gb": 20.0,
+    "dedupe": true,
+    "no_residual": false,
+    "alpha_batches": 16,
+    "alpha_grid": [
+      -2.0,
+      2.0,
+      17.0
+    ],
+    "alpha_bisect": 4,
+    "alpha_tol": 0.01,
+    "alpha_directions": null,
+    "alpha_all_radii": false,
+    "tf32": false,
+    "save_methods": [
+      "projected_measured",
+      "isotropic_measured"
+    ],
+    "save_dtype": "float32",
+    "out": "samples/posterior_budget_tofuh1p7_1_k128.pt",
+    "device": "cuda",
+    "seed": 0
+  }
+}

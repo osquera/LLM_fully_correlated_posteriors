@@ -139,7 +139,7 @@ def main():
         a.set_xlabel("training epochs")
 
         # ---- (b) compute at E0 ----
-        ens_rows, post_pts, bud = [], [], []
+        ens_rows, post_pts, bud, n_bud = [], [], {}, 0
         for s in REPS:
             r = rep(d / fname(m["e0eval"], s=s))
             if r is None:
@@ -156,22 +156,23 @@ def main():
             elif m["info"] and (d / fname(m["info"], s=s)).exists() and ft:
                 t = json.loads((d / fname(m["info"], s=s)).read_text())["info"]["timings"]
                 post_pts.append(((t["projection"] + t["measure_alpha"]) / ft, within(r, POST)))
-            row = []
+            got = False
             for K in m["Ks"]:
                 f, fi = d / f"{fname(m['budget'], s=s, K=K)}.json", d / f"posterior_{fname(m['budget'], s=s, K=K)}.json"
                 if f.exists() and fi.exists() and ft:
                     t = json.loads(fi.read_text())["info"]["timings"]
-                    row.append(((t["precompute"] + t.get("sweeps", 0) + t["measure_alpha"]) / ft, within(rep(f), POST)))
-            if row:
-                bud.append(row)
+                    bud.setdefault(K, []).append(((t["precompute"] + t.get("sweeps", 0) + t["measure_alpha"]) / ft,
+                                                  within(rep(f), POST)))
+                    got = True
+            n_bud += got
         if ens_rows:
             band(b, m["sizes"], ens_rows, C["ens"], marker="o", ms=3, lw=1.8, label="ensemble")
-        if bud and len({len(r) for r in bud}) == 1:
-            bud = np.array(bud)
-            bc = bud[..., 0].mean(0)
-            if len(bud) > 1:
-                b.fill_between(bc, bud[..., 1].min(0), bud[..., 1].max(0), color=C["post"], alpha=0.18, lw=0)
-            b.plot(bc, bud[..., 1].mean(0), "s-", color=C["post"], lw=1.3, ms=3, mfc="white",
+        if bud:  # per sketch size K: mean over the replications that have it, band their min-max
+            pts = [np.array(bud[K]) for K in m["Ks"] if K in bud]
+            bc = [p[:, 0].mean() for p in pts]
+            b.fill_between(bc, [p[:, 1].min() for p in pts], [p[:, 1].max() for p in pts], color=C["post"],
+                           alpha=0.18, lw=0)
+            b.plot(bc, [p[:, 1].mean() for p in pts], "s-", color=C["post"], lw=1.3, ms=3, mfc="white",
                    label="posterior, budget")
         elif j > 0:
             b.text(0.97, 0.04, "E55 running", transform=b.transAxes, ha="right", va="bottom",
@@ -191,7 +192,7 @@ def main():
         b.set_title(f"{m['e0']} epochs (E0)", fontsize=8)
         b.set_xlabel("compute (fine-tunes)")
         print(m["name"], "epoch-sweep replications", n_a, "| E0 evals", len(ens_rows),
-              "| budget replications", len(bud), "| full-posterior cost", [round(p[0]) for p in post_pts])
+              "| budget replications", n_bud, "| full-posterior cost", [round(p[0]) for p in post_pts])
 
     for ax in axes.flat:
         ax.spines[["top", "right"]].set_visible(False)

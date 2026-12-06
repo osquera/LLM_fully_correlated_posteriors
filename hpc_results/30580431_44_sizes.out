@@ -1,0 +1,266 @@
+Sun Dec  6 10:45:34 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 620.70.06              KMD Version: 620.70.06     CUDA UMD Version: 13.5     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA H100 PCIe               On  |   00000000:A1:00.0 Off |                    0 |
+| N/A   64C    P0             64W /  350W |       0MiB /  81559MiB |      0%   E. Process |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+3.12.11 2.11.0+cu128 NVIDIA H100 PCIe sm_90 arch list: ['sm_75', 'sm_80', 'sm_86', 'sm_90', 'sm_100', 'sm_120']
+LOSS_ON=all  adapter=checkpoints/smollm2_lora  token: 8 samples x 500 sweeps -> samples/posterior_token.pt
+=== HuggingFaceTB/SmolLM2-1.7B, replication 2, 20 epochs, 8 members ===
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 171453 target tokens of 171453
+epoch 0: train loss = 1.3016
+epoch 1: train loss = 0.6459
+epoch 2: train loss = 0.3983
+epoch 3: train loss = 0.2850
+epoch 4: train loss = 0.2251
+epoch 5: train loss = 0.1892
+epoch 6: train loss = 0.1809
+epoch 7: train loss = 0.1771
+epoch 8: train loss = 0.1688
+epoch 9: train loss = 0.1615
+epoch 10: train loss = 0.1623
+epoch 11: train loss = 0.1622
+epoch 12: train loss = 0.1668
+epoch 13: train loss = 0.1661
+epoch 14: train loss = 0.1644
+epoch 15: train loss = 0.1596
+epoch 16: train loss = 0.1558
+epoch 17: train loss = 0.1538
+epoch 18: train loss = 0.1589
+epoch 19: train loss = 0.1580
+trained in 2017s
+saved theta_map to checkpoints/tofuh1p7_2_ep20_lora
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 171453 target tokens of 171453
+epoch 0: train loss = 1.3021
+epoch 1: train loss = 0.6406
+epoch 2: train loss = 0.3921
+epoch 3: train loss = 0.2822
+epoch 4: train loss = 0.2207
+epoch 5: train loss = 0.1923
+epoch 6: train loss = 0.1817
+epoch 7: train loss = 0.1742
+epoch 8: train loss = 0.1699
+epoch 9: train loss = 0.1619
+epoch 10: train loss = 0.1610
+epoch 11: train loss = 0.1644
+epoch 12: train loss = 0.1621
+epoch 13: train loss = 0.1598
+epoch 14: train loss = 0.1605
+epoch 15: train loss = 0.1670
+epoch 16: train loss = 0.1649
+epoch 17: train loss = 0.1734
+epoch 18: train loss = 0.1633
+epoch 19: train loss = 0.1616
+trained in 2015s
+saved theta_map to checkpoints/tofuh1p7_2_ep20_lora_timing
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 171453 target tokens of 171453
+epoch 0: train loss = 1.3064
+epoch 1: train loss = 0.6432
+epoch 2: train loss = 0.3953
+epoch 3: train loss = 0.2822
+epoch 4: train loss = 0.2220
+epoch 5: train loss = 0.1976
+epoch 6: train loss = 0.1789
+epoch 7: train loss = 0.1729
+epoch 8: train loss = 0.1647
+epoch 9: train loss = 0.1586
+epoch 10: train loss = 0.1564
+epoch 11: train loss = 0.1630
+epoch 12: train loss = 0.1862
+epoch 13: train loss = 0.1787
+epoch 14: train loss = 0.1656
+epoch 15: train loss = 0.1552
+epoch 16: train loss = 0.1502
+epoch 17: train loss = 0.1472
+epoch 18: train loss = 0.1494
+epoch 19: train loss = 0.2709
+trained in 2019s
+saved theta_map to checkpoints/tofuh1p7_2_ep20_lora_ens1
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 171453 target tokens of 171453
+epoch 0: train loss = 1.3135
+epoch 1: train loss = 0.6479
+epoch 2: train loss = 0.3970
+epoch 3: train loss = 0.2852
+epoch 4: train loss = 0.2216
+epoch 5: train loss = 0.1910
+epoch 6: train loss = 0.1790
+epoch 7: train loss = 0.1683
+epoch 8: train loss = 0.1672
+epoch 9: train loss = 0.1660
+epoch 10: train loss = 0.1697
+epoch 11: train loss = 0.1689
+epoch 12: train loss = 0.1646
+epoch 13: train loss = 0.1598
+epoch 14: train loss = 0.1531
+epoch 15: train loss = 0.1520
+epoch 16: train loss = 0.1532
+epoch 17: train loss = 0.1621
+epoch 18: train loss = 0.1704
+epoch 19: train loss = 0.1707
+trained in 2017s
+saved theta_map to checkpoints/tofuh1p7_2_ep20_lora_ens2
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 171453 target tokens of 171453
+epoch 0: train loss = 1.3104
+epoch 1: train loss = 0.6417
+epoch 2: train loss = 0.3977
+epoch 3: train loss = 0.2867
+epoch 4: train loss = 0.2179
+epoch 5: train loss = 0.1903
+epoch 6: train loss = 0.1807
+epoch 7: train loss = 0.1702
+epoch 8: train loss = 0.1670
+epoch 9: train loss = 0.1665
+epoch 10: train loss = 0.1628
+epoch 11: train loss = 0.1595
+epoch 12: train loss = 0.1622
+epoch 13: train loss = 0.1674
+epoch 14: train loss = 0.1668
+epoch 15: train loss = 0.1616
+epoch 16: train loss = 0.1554
+epoch 17: train loss = 0.1535
+epoch 18: train loss = 0.1536
+epoch 19: train loss = 0.1554
+trained in 2018s
+saved theta_map to checkpoints/tofuh1p7_2_ep20_lora_ens3
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 171453 target tokens of 171453
+epoch 0: train loss = 1.3153
+epoch 1: train loss = 0.6469
+epoch 2: train loss = 0.3954
+epoch 3: train loss = 0.2802
+epoch 4: train loss = 0.2225
+epoch 5: train loss = 0.1900
+epoch 6: train loss = 0.1742
+epoch 7: train loss = 0.1681
+epoch 8: train loss = 0.1655
+epoch 9: train loss = 0.1667
+epoch 10: train loss = 0.1732
+epoch 11: train loss = 0.1737
+epoch 12: train loss = 0.1665
+epoch 13: train loss = 0.1605
+epoch 14: train loss = 0.1560
+epoch 15: train loss = 0.1511
+epoch 16: train loss = 0.1476
+epoch 17: train loss = 0.1508
+epoch 18: train loss = 0.1646
+epoch 19: train loss = 0.1832
+trained in 2018s
+saved theta_map to checkpoints/tofuh1p7_2_ep20_lora_ens4
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 171453 target tokens of 171453
+epoch 0: train loss = 1.3187
+epoch 1: train loss = 0.6532
+epoch 2: train loss = 0.4037
+epoch 3: train loss = 0.2824
+epoch 4: train loss = 0.2252
+epoch 5: train loss = 0.1953
+epoch 6: train loss = 0.1780
+epoch 7: train loss = 0.1726
+epoch 8: train loss = 0.1645
+epoch 9: train loss = 0.1629
+epoch 10: train loss = 0.1640
+epoch 11: train loss = 0.1666
+epoch 12: train loss = 0.1728
+epoch 13: train loss = 0.1660
+epoch 14: train loss = 0.1609
+epoch 15: train loss = 0.1547
+epoch 16: train loss = 0.1528
+epoch 17: train loss = 0.1525
+epoch 18: train loss = 0.1570
+epoch 19: train loss = 0.1637
+trained in 2016s
+saved theta_map to checkpoints/tofuh1p7_2_ep20_lora_ens5
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 171453 target tokens of 171453
+epoch 0: train loss = 1.3139
+epoch 1: train loss = 0.6406
+epoch 2: train loss = 0.3897
+epoch 3: train loss = 0.2817
+epoch 4: train loss = 0.2205
+epoch 5: train loss = 0.1901
+epoch 6: train loss = 0.1758
+epoch 7: train loss = 0.1704
+epoch 8: train loss = 0.1682
+epoch 9: train loss = 0.1643
+epoch 10: train loss = 0.1708
+epoch 11: train loss = 0.1697
+epoch 12: train loss = 0.1639
+epoch 13: train loss = 0.1602
+epoch 14: train loss = 0.1521
+epoch 15: train loss = 0.1514
+epoch 16: train loss = 0.1522
+epoch 17: train loss = 0.1661
+epoch 18: train loss = 0.1798
+epoch 19: train loss = 0.1662
+trained in 2016s
+saved theta_map to checkpoints/tofuh1p7_2_ep20_lora_ens6
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 171453 target tokens of 171453
+epoch 0: train loss = 1.3168
+epoch 1: train loss = 0.6492
+epoch 2: train loss = 0.3946
+epoch 3: train loss = 0.2766
+epoch 4: train loss = 0.2247
+epoch 5: train loss = 0.1906
+epoch 6: train loss = 0.1764
+epoch 7: train loss = 0.1694
+epoch 8: train loss = 0.1673
+epoch 9: train loss = 0.1660
+epoch 10: train loss = 0.1679
+epoch 11: train loss = 0.1680
+epoch 12: train loss = 0.1656
+epoch 13: train loss = 0.1624
+epoch 14: train loss = 0.1565
+epoch 15: train loss = 0.1573
+epoch 16: train loss = 0.1579
+epoch 17: train loss = 0.1530
+epoch 18: train loss = 0.1596
+epoch 19: train loss = 0.1650
+trained in 2019s
+saved theta_map to checkpoints/tofuh1p7_2_ep20_lora_ens7
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 171453 target tokens of 171453
+epoch 0: train loss = 1.3131
+epoch 1: train loss = 0.6406
+epoch 2: train loss = 0.3977
+epoch 3: train loss = 0.2802
+epoch 4: train loss = 0.2192
+epoch 5: train loss = 0.1946
+epoch 6: train loss = 0.1797
+epoch 7: train loss = 0.1711
+epoch 8: train loss = 0.1670
+epoch 9: train loss = 0.1661
+epoch 10: train loss = 0.1634
+epoch 11: train loss = 0.1598
+epoch 12: train loss = 0.1659
+epoch 13: train loss = 0.1656
+epoch 14: train loss = 0.1676
+epoch 15: train loss = 0.1603
+epoch 16: train loss = 0.1549
+epoch 17: train loss = 0.1555
+epoch 18: train loss = 0.1574
+epoch 19: train loss = 0.1641
+trained in 2016s
+saved theta_map to checkpoints/tofuh1p7_2_ep20_lora_ens8
+ParamSpace(P=7,471,104, tensors=240, dtype=torch.float32)
+loss on all: 168453 target tokens
+188 batches, 251408 J^L rows (mode=token)

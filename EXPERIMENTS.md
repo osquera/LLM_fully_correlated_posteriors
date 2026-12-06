@@ -2098,7 +2098,20 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   posterior 3.4-5.7 h, precompute falling with epochs). Queue: no per-user
   limit (busers JL/U empty); gpuh100 had 812 pending vs 32 running on
   2026-12-05, gpua100 / gpul40s twice as congested per running job, so the
-  elements stay on gpuh100. TOFU, replications 1-3, SmolLM2-360M,
+  elements stay on gpuh100.
+  2026-12-06 (after the cluster's NFS reboots of 2026-12-05; elements 28-43
+  all "Successfully completed", none lost): 1.7B replication 1 at 20 epochs
+  0.811 / 0.911 / 0.585 (posterior / ensemble 8 / MAP 1-conf): once fit,
+  the ensemble leads, as at 135M. Replication 2 (posterior / ensemble 8):
+  1 epoch 0.731 / 0.434, 3 0.932 / 0.835, 5 0.964 / 0.893, 8 0.961 / 0.943
+  (so replication 1's 8-epoch dip was not systematic), 12 0.945 / 0.896.
+  1.7B budget curve, replication 1 (timing fine-tune 201 s; stored-basis
+  batches in brackets): K = 16 0.773 at 5.1 fine-tunes (41), 64 0.805 at 11.4
+  (10), 128 0.836 at 16.5 (5), 256 0.880 at 25.8 (2), 512 0.887 at 43.9 (1);
+  the full posterior is 0.892 at ~94. So at 1.7B the budget posterior beats
+  every ensemble (0.70-0.71) from the smallest sketch, and reaches the full
+  posterior's AUROC at half its cost. Replication 2 K = 16: 0.740 (timing
+  226 s). 1.7B elements: 6-10 h (20 epochs 9.8 h, budget 8.6 h). TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with
   trained accuracy <= 0.85). (a) Epoch sweep at 1 / 2 / 3 / 5 / 8 / 12 / 20

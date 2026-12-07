@@ -246,19 +246,24 @@ $[+0.170, +0.196]$.}
 
 \begin{figure}[h]
 \centering
-\includegraphics[width=\textwidth]{fig_tofu.pdf}
-\caption{SmolLM2-135M on TOFU, unseen within-entropy AUROC. (a) Over
-training length: the posterior stays at 0.93--0.97 on average, while the
-8-member ensemble rises from 0.81 to 0.99; the two are level at 8 epochs,
-after which the ensemble is ahead by $\sim$0.02 and varies less between
-replications. (b) At 3 epochs (grey in a): the ensemble saturates at 0.81
-from 8 members on; the full posterior ($\sim$60 fine-tunes) is at 0.93
-(error bar: range over the replications). Open squares: the posterior on a
-budget, a fixed sketch of $K$ rows per batch (rank $\sim$520; duplicate
-training texts removed, Sec.~\ref{sec:cost}); under one fine-tune it beats
-the MAP's confidence (grey), it follows the ensemble curve up to $K=64$,
-and from $K=128$ (7 fine-tunes) it is above the ensemble's ceiling. Lines
-are means over the 3 replications, bands their range.}
+\includegraphics[width=\textwidth]{fig_tofu_sizes.pdf}
+\caption{TOFU, unseen within-entropy AUROC at four model sizes
+(\emph{preliminary}: the 360M and Qwen2.5 runs are in progress; 360M has
+one replication, Qwen2.5 only its undertrained point, 1.7B lacks
+replication 3 at 12 and 20 epochs). (a) Over training length, the
+undertrained epoch shaded: the posterior is ahead while the model is
+undertrained, most at 1 epoch, where the 8-member ensemble is below chance
+(0.41--0.44 at 360M and 1.7B); once the model is fit the two are about
+level, and the posterior varies more between replications. (b) At the
+undertrained epoch: the ensemble saturates by 4--8 members (0.81 at
+135M/360M, 0.71 at Qwen2.5/1.7B); the full posterior (star, cost in
+fine-tunes beside it, error bar the range over replications) is at
+0.89--0.93. Open squares: the posterior on a budget, a fixed sketch of
+$K$ rows per batch with duplicate training texts removed
+(Sec.~\ref{sec:cost}); at 135M it passes the ensemble's ceiling from
+$K=128$ (7 fine-tunes), at 1.7B already at $K=16$ (5 fine-tunes), where at
+$K=512$ it is within 0.02--0.03 of the full posterior for half its cost.
+Lines are means over the replications present, bands their range.}
 \label{fig:tofu}
 \end{figure}
 
@@ -268,20 +273,29 @@ families (Table~\ref{tab:tofu}). It also adds the most to the softmax:
 logistic gain $+0.18$ against $+0.11$ for the 48-member ensemble at 135M,
 and $+0.14$ against $+0.04$ on Qwen2.5.
 
-Figure~\ref{fig:tofu}(a) locates the effect in training length: the
-posterior barely improves with training (0.93 at 3 epochs, 0.96--0.97 from
-8 on), the ensemble does (0.81 to 0.99). The two are level at 8 epochs on
+Figure~\ref{fig:tofu}(a) locates the effect in training length. At
+135M the posterior barely improves with training (0.93 at 3 epochs,
+0.96--0.97 from 8 on), the ensemble does (0.81 to 0.99). The two are level at 8 epochs on
 average, and from 12 epochs the ensemble is ahead by 0.02 (0.983 vs 0.967
 and 0.988 vs 0.968), as on the biographies (Sec.~\ref{sec:fit}). The
 crossing point varies between replications: between 5 and 8 epochs in one,
 after 8 in another, and in the third the two stay level to 20 epochs. Once
 the model is fit the posterior also varies more between replications
 (0.93--0.99 against 0.98--0.99; the wide blue band), so the ensemble's late
-lead is smaller than that spread.
+lead is smaller than that spread. The larger models repeat the pattern.
+At 1.7B the posterior leads in all three replications up to 3 epochs
+(by 0.10--0.32; 0.92--0.94 against 0.81--0.84 at 3 epochs), and from 5
+epochs on the two are about level, with single-replication dips of the
+posterior to 0.81--0.85. At 1 epoch, where the models have learned
+little, the posterior still scores 0.70--0.84 while the members of the
+ensemble have not yet diverged in a useful way (0.41--0.44, below
+chance at 360M and 1.7B).
 
 Panel (b) shows that the early gap is not a matter of ensemble size. The
-ensemble's signal saturates at 8 members, so spending the posterior's
-compute on 48 members does not close it.
+ensemble's signal saturates at 4--8 members at every size, so spending the
+posterior's compute on 48 members (135M) does not close it. The posterior
+on a budget does better with size: at 1.7B a sketch of $K=16$ (5
+fine-tunes) already beats every ensemble (0.74--0.77 against 0.71).
 
 The wrong-answer task in this regime is a negative result: the
 posterior's within-entropy AUROC is 0.49--0.62 and the ensemble's
@@ -323,8 +337,9 @@ isotropic noise at the posterior's norm scores 0.750 on wrong.
 \caption{Within-entropy AUROC against model size, mean of 3 replications
 (Tables~\ref{tab:tofu} and~\ref{tab:bio}). SmolLM2 sizes are joined;
 the two Qwen models are open markers. (a) Undertrained: the posterior
-stays ahead of the ensemble at every size and family (TOFU was not run at
-360M; the 135M ensemble has 48 members at equal cost, the others 16).
+stays ahead of the ensemble at every size and family (360M: one
+replication so far; the 135M ensemble has 48 members at equal cost, the
+others 16).
 (b) Well fit, unseen facts: the ensemble's lead grows with size. (c) Well
 fit, wrong answers: the posterior's edge over the ensemble is small and
 gone by 1.7B; on Qwen it is ahead, but close to the MAP's confidence.}

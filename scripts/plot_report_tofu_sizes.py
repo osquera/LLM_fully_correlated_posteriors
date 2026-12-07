@@ -129,7 +129,7 @@ def main():
             a.plot(xs, [np.mean(v) for v in vals["map"]], "o--", color=C["map"], lw=1, ms=2.5, label="MAP 1-conf")
         n_a = f"{len(xs)}/{len(EPOCHS)} epochs"
         if len(xs) < len(EPOCHS):
-            a.text(0.97, 0.04, "E55 running", transform=a.transAxes, ha="right", va="bottom",
+            a.text(0.97, 0.04, "running", transform=a.transAxes, ha="right", va="bottom",
                    fontsize=6, color="#999999")
         a.set_xscale("log")
         a.xaxis.set_minor_locator(plt.NullLocator())
@@ -175,7 +175,7 @@ def main():
             b.plot(bc, [p[:, 1].mean() for p in pts], "s-", color=C["post"], lw=1.3, ms=3, mfc="white",
                    label="posterior, budget")
         elif j > 0:
-            b.text(0.97, 0.04, "E55 running", transform=b.transAxes, ha="right", va="bottom",
+            b.text(0.97, 0.04, "running", transform=b.transAxes, ha="right", va="bottom",
                    fontsize=6, color="#999999")
         if post_pts:
             x, y = np.array(post_pts).T

@@ -25,9 +25,10 @@ QWEN = {"Qwen2.5-0.5B": (494e6, "s"), "Qwen3-0.6B": (596e6, "^")}
 # method -> (SmolLM2 values at SMOL, {qwen: value}); None = not run
 DATA = {
     "(a) TOFU, unseen (undertrained)": {
-        # 135M: 3 epochs, 48 members (equal cost); 1.7B / Qwen: 2 epochs, 16 members
-        "post": ([0.926, None, 0.892], {"Qwen2.5-0.5B": 0.889, "Qwen3-0.6B": 0.892}),
-        "ens": ([0.813, None, 0.711], {"Qwen2.5-0.5B": 0.711, "Qwen3-0.6B": 0.712}),
+        # 135M: 3 epochs, 48 members (equal cost); 360M: 3 epochs, 16 members, replication 1 of E55
+        # so far; 1.7B / Qwen: 2 epochs, 16 members
+        "post": ([0.926, 0.924, 0.892], {"Qwen2.5-0.5B": 0.889, "Qwen3-0.6B": 0.892}),
+        "ens": ([0.813, 0.817, 0.711], {"Qwen2.5-0.5B": 0.711, "Qwen3-0.6B": 0.712}),
     },
     "(b) biographies, unseen (well fit)": {
         "post": ([0.788, 0.817, 0.820], {"Qwen2.5-0.5B": 0.681, "Qwen3-0.6B": 0.700}),

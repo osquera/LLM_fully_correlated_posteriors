@@ -2111,7 +2111,18 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   the full posterior is 0.892 at ~94. So at 1.7B the budget posterior beats
   every ensemble (0.70-0.71) from the smallest sketch, and reaches the full
   posterior's AUROC at half its cost. Replication 2 K = 16: 0.740 (timing
-  226 s). 1.7B elements: 6-10 h (20 epochs 9.8 h, budget 8.6 h). TOFU, replications 1-3, SmolLM2-360M,
+  226 s). 1.7B elements: 6-10 h (20 epochs 9.8 h, budget 8.6 h).
+  2026-12-07: replication 2 at 20 epochs 0.950 / 0.919 / 0.737 (posterior /
+  ensemble 8 / MAP 1-conf), so replication 1's 20-epoch drop (0.811) is
+  replication-specific too: once fit, the two methods are level on average
+  and the posterior varies more between replications (as at 135M).
+  Replication 3: 1 epoch 0.702 / 0.410, 3 0.922 / 0.810, 5 0.950 / 0.935,
+  8 0.981 / 0.942. Below 5 epochs the posterior leads in all three
+  replications by 0.08-0.32. Budget curve, replication 2 (timing 226 s):
+  K = 16 / 64 / 128 / 256 / 512 at 5.4 / 11.7 / 17.1 / 26.7 / 45.8
+  fine-tunes give 0.740 / 0.767 / 0.801 / 0.850 / 0.860 (full posterior
+  0.881); with replication 1 the same shape: above every ensemble from
+  K = 16, within 0.02-0.03 of the full posterior at K = 256-512. TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with
   trained accuracy <= 0.85). (a) Epoch sweep at 1 / 2 / 3 / 5 / 8 / 12 / 20

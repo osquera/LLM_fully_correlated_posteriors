@@ -92,8 +92,36 @@ supported is known by construction.
     with QA pairs; 10 pairs per author trained, 5 held out, plus fully
     unseen authors; 1300 trained probes. Trained for the largest epoch
     count with trained accuracy $\leq 0.85$ (2--3 epochs), leaving
-    330--460 wrong answers.
+    330--460 wrong answers. Table~\ref{tab:tofudata} gives the design.
 \end{itemize}
+
+\begin{table}[h]
+\centering
+\small
+\begin{tabular}{r c l c}
+\toprule
+authors & exposure $f$ & pairs trained per author & pairs held out per author \\
+\midrule
+40 & 0 & -- & 15 \\
+60 & 1 & 10, each seen once & 5 \\
+40 & 2 & 10, each seen twice & 5 \\
+20 & 4 & 10, each seen 4 times & 5 \\
+10 & 8 & 10, each seen 8 times & 5 \\
+\midrule
+170 & & 1300 pairs in 3000 documents & 1250 probes \\
+\bottomrule
+\end{tabular}
+\caption{TOFU design per replication. TOFU has 200 fictitious authors
+with 20 question--answer pairs each; a replication draws which authors
+fill each row and which of their pairs are trained or held out (30
+authors and 5 pairs per author are unused). A training document is one
+pair, \texttt{Question: \ldots\textbackslash nAnswer: \ldots}, repeated
+$f$ times; the loss covers all its tokens. The \emph{unseen} task
+compares the 1250 held-out probes (600 of new authors, 650 of known ones)
+with the 1300 trained ones; the \emph{wrong} task compares trained probes
+the model answers wrongly and correctly.}
+\label{tab:tofudata}
+\end{table}
 Each design is run in 3 \emph{replications}: independent random draws of
 the corpus from the same construction (which people or authors are trained,
 at which exposure, and which pairs are held out), each with its own
@@ -108,8 +136,8 @@ PopQA, FineWeb) are listed in Appendix~\ref{app:data}.
 \subsection{Fully correlated LoRA posterior}
 
 \paragraph{Posterior.}
-Let $\theta_{\text{MAP}}$ be a LoRA adapter (rank 8 on $q$ and $v$
-projections) fine-tuned on a corpus, and $J$ the Jacobian of the
+Let $\theta_{\text{MAP}}$ be a LoRA adapter (rank 8 on the attention $q$, $v$ and
+MLP gate, up and down projections) fine-tuned on a corpus, and $J$ the Jacobian of the
 \emph{per-token} losses of that corpus with respect to the LoRA weights.
 Following \cite{miani2025}, samples are
 $\delta \sim \mathcal{N}(0, \alpha^{-1} UU^\top)$ with $U$ spanning

@@ -57,12 +57,17 @@ def rep(path: Path):
     return json.loads(path.read_text())["report"] if path.exists() else None
 
 
-def within(r, name, task="unseen"):
+TASK = "unseen"  # set by --task
+MIN_POS = 30  # fewer positives (the wrong task once the model is fit): the AUROC is noise, skip
+
+
+def within(r, name, task=None):
+    task = task or TASK
     return r["tasks"][task][name]["within_entropy"]
 
 
 def sub(r, k):
-    return r["subsets"]["baseline/lora_ensemble"][str(k)]["unseen"]["within_entropy"]["mean"]
+    return r["subsets"]["baseline/lora_ensemble"][str(k)][TASK]["within_entropy"]["mean"]
 
 
 def fname(pattern, **kw):
@@ -97,8 +102,12 @@ def band(ax, x, rows, color, **kw):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default="hpc_results")
-    ap.add_argument("--out", default="docs/fig_tofu_sizes.pdf")
+    ap.add_argument("--out", default=None)
+    ap.add_argument("--task", default="unseen", choices=["unseen", "rare", "wrong"])
     args = ap.parse_args()
+    global TASK
+    TASK = args.task
+    args.out = args.out or ("docs/fig_tofu_sizes.pdf" if TASK == "unseen" else f"docs/fig_tofu_sizes_{TASK}.pdf")
     d = Path(args.dir)
     hf = {"SmolLM2-135M": "HuggingFaceTB/SmolLM2-135M", "SmolLM2-360M": "HuggingFaceTB/SmolLM2-360M",
           "Qwen2.5-0.5B": "Qwen/Qwen2.5-0.5B", "Qwen3-0.6B": "Qwen/Qwen3-0.6B", "SmolLM2-1.7B": "HuggingFaceTB/SmolLM2-1.7B"}
@@ -113,7 +122,7 @@ def main():
         xs, vals = [], {"post": [], "ens": [], "map": []}
         for e in EPOCHS:
             rs = [rep(d / (fname(m["e0eval"], s=s) if e == m["e0"] else fname(m["ep"], s=s, e=e))) for s in REPS]
-            rs = [r for r in rs if r]
+            rs = [r for r in rs if r and r["tasks"][TASK]["n_pos"] >= MIN_POS and r["tasks"][TASK]["n_neg"] >= MIN_POS]
             if not rs:
                 continue
             ens_key = "baseline/lora_ensemble[8:0] MI" if e == m["e0"] else ENS
@@ -132,7 +141,7 @@ def main():
             a.plot(xs, [np.mean(v) for v in vals["map"]], "o--", color=C["map"], lw=1, ms=2.5, label="MAP 1-conf")
         n_a = f"{len(xs)}/{len(EPOCHS)} epochs"
         if len(xs) < len(EPOCHS):
-            a.text(0.97, 0.04, "running", transform=a.transAxes, ha="right", va="bottom",
+            a.text(0.97, 0.04, "running" if TASK != "wrong" else "running / <30 errors", transform=a.transAxes, ha="right", va="bottom",
                    fontsize=6, color="#999999")
         a.set_xscale("log")
         a.xaxis.set_minor_locator(plt.NullLocator())
@@ -205,12 +214,12 @@ def main():
         ax.spines[["top", "right"]].set_visible(False)
         ax.grid(axis="y", alpha=0.3)
     for ax in axes[0]:  # at 1 epoch the ensemble can sit below chance
-        ax.set_ylim(0.4, 1.0)
+        ax.set_ylim(0.4 if TASK != "wrong" else 0.3, 1.0)
         ax.axhline(0.5, color="#000000", lw=0.6, ls=":", alpha=0.5)
     for ax in axes[1]:
-        ax.set_ylim(0.55, 1.0)
-    axes[0, 0].set_ylabel("(a) unseen AUROC")
-    axes[1, 0].set_ylabel("(b) unseen AUROC")
+        ax.set_ylim(0.55 if TASK != "wrong" else 0.3, 1.0)
+    axes[0, 0].set_ylabel(f"(a) {TASK} AUROC")
+    axes[1, 0].set_ylabel(f"(b) {TASK} AUROC")
     axes[0, 0].legend(frameon=False, loc="lower left", fontsize=6.5)
     h, lab = axes[1, 0].get_legend_handles_labels()
     fig.legend(h, lab, loc="lower center", ncol=4, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.01))

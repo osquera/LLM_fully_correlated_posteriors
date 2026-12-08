@@ -149,7 +149,13 @@ def main():
             vals["post"].append([within(r, POST) for r in rs])
             vals["ens"].append([within(r, ens_key) for r in rs])
             vals["map"].append([within(r, "MAP 1-conf") for r in rs])
-        a.axvspan(m["e0"] * 0.87, m["e0"] * 1.15, color="#000000", alpha=0.06, lw=0)
+        # the epochs that rows (b) and (c) show, shaded and labelled
+        for e_row, lab_row in ((m["e0"], "b"), (WELL, "c")):
+            if lab_row == "c" and TASK == "wrong":
+                continue
+            a.axvspan(e_row * 0.87, e_row * 1.15, color="#000000", alpha=0.06, lw=0)
+            a.text(e_row, 1.01, f"({lab_row})", transform=a.get_xaxis_transform(), ha="center", va="bottom",
+                   fontsize=6.5, color="#555555", clip_on=False)
         for k, kw in (("post", dict(label="posterior")), ("ens", dict(label="ensemble (8)"))):
             if not xs:
                 break
@@ -165,8 +171,9 @@ def main():
         a.set_xscale("log")
         a.xaxis.set_minor_locator(plt.NullLocator())
         a.set_xticks(EPOCHS)
+        a.set_xlim(0.85, 24)
         a.set_xticklabels([str(e) for e in EPOCHS], fontsize=6.5)
-        a.set_title(m["name"], fontsize=8.5)
+        a.set_title(m["name"], fontsize=8.5, pad=11)
         a.set_xlabel("training epochs")
 
         # ---- (b) compute at E0 ----

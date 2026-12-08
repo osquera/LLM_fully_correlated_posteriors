@@ -290,7 +290,7 @@ def main():
         ax.set_ylim(0.55 if TASK != "wrong" else 0.3, 1.0)
     axes[0, 0].set_ylabel(f"(a) {TASK} AUROC")
     # rows (b) / (c): the epoch they are at is the band of that label in row (a)
-    axes[1, 0].set_ylabel(f"(b) undertrained (E0)\n{TASK} AUROC")
+    axes[1, 0].set_ylabel(f"(b) undertrained\n{TASK} AUROC")
     if nrow == 3:
         axes[2, 0].set_ylabel(f"(c) {WELL} epochs, well fit\n{TASK} AUROC")
     axes[0, 0].legend(frameon=False, loc="lower left", fontsize=6.5)

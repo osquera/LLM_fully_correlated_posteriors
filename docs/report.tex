@@ -247,15 +247,15 @@ $[+0.170, +0.196]$.}
 \begin{figure}[h]
 \centering
 \includegraphics[width=\textwidth]{fig_tofu_sizes.pdf}
-\caption{TOFU, unseen within-entropy AUROC at four model sizes
-(\emph{preliminary}: the 360M and Qwen2.5 runs are in progress; 360M has
-one replication, Qwen2.5 only its undertrained point). (a) Over training length, the
+\caption{TOFU, unseen within-entropy AUROC for five models, two families
+(\emph{preliminary}: the 360M, Qwen2.5 and Qwen3 runs are in progress;
+360M has one replication, the Qwen models only their undertrained point). (a) Over training length, the
 undertrained epoch shaded: the posterior is ahead while the model is
 undertrained, most at 1 epoch, where the 8-member ensemble is below chance
 (0.41--0.44 at 360M and 1.7B); once the model is fit the two are about
 level, and the posterior varies more between replications. (b) At the
 undertrained epoch: the ensemble saturates by 4--8 members (0.81 at
-135M/360M, 0.71 at Qwen2.5/1.7B); the full posterior (star, cost in
+135M/360M, 0.71 at Qwen and 1.7B); the full posterior (star, cost in
 fine-tunes beside it, error bar the range over replications) is at
 0.89--0.93; the grey point at one fine-tune is the MAP's own confidence (0.66--0.69), as an ensemble needs at least two members. Open squares: the posterior on a budget, a fixed sketch of
 $K$ rows per batch with duplicate training texts removed

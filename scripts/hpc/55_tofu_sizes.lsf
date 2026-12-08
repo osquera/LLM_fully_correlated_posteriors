@@ -16,7 +16,10 @@
 #       the same node.
 #   135M (block 4) only gets the 1- and 2-epoch points; the rest exists
 #       (E44, E45, E52-E54), so every model has the same epoch grid.
-# Elements: i = 1..108; model = (i-1)/27 (360M, 1.7B, Qwen2.5, 135M),
+# Qwen3-0.6B (block 5, elements 109-135, added 2026-12-08; E0 = 2 from E50:
+#   trained accuracy 0.68-0.71 at 2 epochs, 0.86 at 3; its E0 eval exists):
+#   bsub -J "pb_sizes[109-135]%2" -W 8:00 < scripts/hpc/55_tofu_sizes.lsf
+# Elements: i = 1..135; model = (i-1)/27 (360M, 1.7B, Qwen2.5, 135M, Qwen3),
 # replication = (i-1)%27/9 + 1, slot = (i-1)%9: E0, 1, 2, 3, 5, 8, 12, 20,
 # budget. Slots already done, or equal to E0, exit at once. At 1 epoch the
 # models have learned little (trained accuracy ~0.4 at 1.7B): the far edge
@@ -55,6 +58,8 @@ case $mi in
     1) MODEL=HuggingFaceTB/SmolLM2-1.7B; pref=tofuh1p7_$s; e0eval=tofuh1p7_eval$s; E0=2
        POST="--sketch 192 --max-sketch-gb 40 --row-batch 8"; MAXB=20; RB=8 ;;
     2) MODEL=Qwen/Qwen2.5-0.5B; pref=tofuh_qw25_$s; e0eval=tofuh_qw25_eval$s; E0=2
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8"; MAXB=30; RB=8 ;;
+    4) MODEL=Qwen/Qwen3-0.6B; pref=tofuh_qw3_$s; e0eval=tofuh_qw3_eval$s; E0=2
        POST="--sketch 192 --max-sketch-gb 40 --row-batch 8"; MAXB=30; RB=8 ;;
     3) MODEL=HuggingFaceTB/SmolLM2-135M; pref=tofuh$s; e0eval=tofuh_n48_eval$s; E0=3
        POST="--sketch 192"; MAXB=35; RB=16

@@ -1,4 +1,4 @@
-"""Report Figure 1 at four model sizes (TOFU, 3 replications; E44-E55).
+"""Report Figure 1 at five models (TOFU, 3 replications; E44-E55).
 
 Top row, one panel per model: unseen within-entropy AUROC against training
 length (posterior, 8-member ensemble, MAP 1-conf), the undertrained epoch E0
@@ -44,6 +44,9 @@ MODELS = [
     dict(name="Qwen2.5-0.5B", e0=2, e0eval="tofuh_qw25_eval{s}.json", ep="tofuh_qw25_{s}_ep{e}_eval.json",
          budget="budget_tofuh_qw25_{s}_k{K}", info="posterior_tofuh_qw25_{s}.json", cost=None,
          Ks=[16, 64, 128, 256, 512], sizes=[2, 4, 8, 16], ft=67),
+    dict(name="Qwen3-0.6B", e0=2, e0eval="tofuh_qw3_eval{s}.json", ep="tofuh_qw3_{s}_ep{e}_eval.json",
+         budget="budget_tofuh_qw3_{s}_k{K}", info="posterior_tofuh_qw3_{s}.json", cost=None,
+         Ks=[16, 64, 128, 256, 512], sizes=[2, 4, 8, 16], ft=None),
     dict(name="SmolLM2-1.7B", e0=2, e0eval="tofuh1p7_eval{s}.json", ep="tofuh1p7_{s}_ep{e}_eval.json",
          budget="budget_tofuh1p7_{s}_k{K}", info="posterior_tofuh1p7_{s}.json", cost=None,
          Ks=[16, 64, 128, 256, 512], sizes=[2, 4, 8, 16], ft=196),
@@ -98,10 +101,10 @@ def main():
     args = ap.parse_args()
     d = Path(args.dir)
     hf = {"SmolLM2-135M": "HuggingFaceTB/SmolLM2-135M", "SmolLM2-360M": "HuggingFaceTB/SmolLM2-360M",
-          "Qwen2.5-0.5B": "Qwen/Qwen2.5-0.5B", "SmolLM2-1.7B": "HuggingFaceTB/SmolLM2-1.7B"}
+          "Qwen2.5-0.5B": "Qwen/Qwen2.5-0.5B", "Qwen3-0.6B": "Qwen/Qwen3-0.6B", "SmolLM2-1.7B": "HuggingFaceTB/SmolLM2-1.7B"}
 
     plt.rcParams.update({"font.size": 8})
-    fig, axes = plt.subplots(2, 4, figsize=(7.2, 4.6), sharey="row")
+    fig, axes = plt.subplots(2, len(MODELS), figsize=(8.8, 4.6), sharey="row")
     for j, m in enumerate(MODELS):
         m["hf"] = hf[m["name"]]
         a, b = axes[0, j], axes[1, j]

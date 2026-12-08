@@ -2133,6 +2133,9 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   Mean budget curve: 0.747 / 0.776 / 0.811 / 0.858 / 0.868 at ~5 / 11 / 17 /
   26 / 44 fine-tunes, against ensembles 0.70-0.71 and the full posterior
   0.892 at ~94. 360M array 30583313 started (elements 5, 6 running).
+  Qwen3-0.6B added (2026-12-08) as block 5 of the same script, elements
+  109-135, E0 = 2 (E50: trained accuracy 0.68-0.71 at 2 epochs, 0.86 at 3);
+  submitted with -W 8:00 and %2. Its E0 evals (E50) exist, so slot 0 exits.
   TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with

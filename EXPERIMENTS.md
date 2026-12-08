@@ -2070,6 +2070,19 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   it detects whether a fact was trained, not how much, consistent with its
   near-chance wrong-answer AUROC.
 
+- **Effect of exposure f on TOFU (2026-12-08, analysis of the stored
+  per-probe scores; `scripts/plot_report_exposure.py`, docs/fig_exposure).**
+  Raw AUROC of f = 0 vs f = 1 / 2 / 4 / 8 at the undertrained epoch, means
+  over 3 replications (360M: 1). Posterior 0.89-0.92 already at f = 1, rising
+  to 0.98-0.99 at f = 8; ensemble (8) 0.74-0.84 at f = 1 (1.7B 0.75, dipping
+  to 0.68 at f = 2); MAP 1-conf 0.50-0.60 at f = 1 (chance at 1.7B), 0.80-0.93
+  at f = 2, >= 0.96 from f = 4. MAP accuracy on trained pairs 0.35-0.58 at
+  f = 1, 0.87-0.99 at f = 2, 0.99-1.00 from 4. So the posterior's lead is all
+  at low exposure (facts seen once, mostly not yet learned); once a fact is
+  memorised every score separates it. Within-entropy AUROC is not usable per
+  f: from f = 4 only 1-2 of 5 entropy bins hold both classes (spurious dip).
+  At 20 epochs every method is >= 0.99 at every f (raw).
+
 ---
 
 ## Pending

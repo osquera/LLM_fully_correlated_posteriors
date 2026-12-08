@@ -2053,6 +2053,23 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   is "the ensemble catches up as the fit tightens and is level or slightly
   ahead once the model is fit". Report Fig. 1b now shows all 3 corpora.
 
+- **Rare task and exposure among trained facts (2026-12-08, analysis of
+  existing E45 / E50 / E55 E0 evals, TOFU at the undertrained epoch).** The
+  rare task (f <= 1 vs f >= 8) is dropped as a headline metric: 1250 of its
+  1850 positives are f = 0 (it repeats unseen), its negative class is 100
+  probes, and f >= 4 facts are memorised (accuracy 1.0), so the MAP's
+  confidence nearly solves it. Within-entropy AUROC, MAP 1-conf / ensemble
+  (largest) / posterior: 135M 0.965 / 0.943 / 0.863, 360M (1 replication)
+  0.994 / 0.966 / 0.915, Qwen2.5 0.970 / 0.882 / 0.815, Qwen3 0.975 / 0.886
+  / 0.858, 1.7B 0.995 / 0.924 / 0.900. Among trained facts only (f = 1-2 vs
+  f >= 4): raw AUROC 0.95-0.98 / 0.89-0.91 / 0.80-0.87, and the posterior's
+  mean MI falls monotonically with f (1.7B replication 1: 2.6e-4 / 9.4e-5 /
+  8.4e-5 / 3.7e-5 / 2.3e-5 at f = 0 / 1 / 2 / 4 / 8); but within entropy
+  0.66-0.78 / 0.61-0.69 / 0.26-0.45. So the posterior's exposure signal
+  among trained facts is all in the softmax (within-entropy below chance);
+  it detects whether a fact was trained, not how much, consistent with its
+  near-chance wrong-answer AUROC.
+
 ---
 
 ## Pending

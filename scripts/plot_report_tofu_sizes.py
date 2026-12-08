@@ -103,7 +103,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default="hpc_results")
     ap.add_argument("--out", default=None)
-    ap.add_argument("--task", default="unseen", choices=["unseen", "rare", "wrong"])
+    ap.add_argument("--task", default="unseen", choices=["unseen", "wrong"])
     args = ap.parse_args()
     global TASK
     TASK = args.task

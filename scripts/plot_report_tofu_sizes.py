@@ -132,7 +132,17 @@ def main():
 
     plt.rcParams.update({"font.size": 8})
     nrow = 3 if TASK != "wrong" else 2  # at 20 epochs there are no wrong answers left
-    fig, axes = plt.subplots(nrow, len(MODELS), figsize=(8.8, 2.3 * nrow), sharey="row")
+    # row (a) needs room for its x label; rows (b) and (c) share theirs, so they sit close together
+    ncol = len(MODELS)
+    fig = plt.figure(figsize=(8.8, 1.75 * nrow + 0.7))
+    gs = fig.add_gridspec(nrow + 1, ncol, height_ratios=[1, 0.1] + [1] * (nrow - 1), hspace=0.3, wspace=0.12,
+                          left=0.085, right=0.995, top=0.94, bottom=0.115 if nrow == 3 else 0.15)
+    axes = np.empty((nrow, ncol), dtype=object)
+    for i, gr in enumerate([0] + list(range(2, nrow + 1))):
+        for j in range(ncol):
+            axes[i, j] = fig.add_subplot(gs[gr, j], sharey=axes[i, 0] if j else None)
+            if j:
+                axes[i, j].tick_params(labelleft=False)
     for j, m in enumerate(MODELS):
         m["hf"] = hf[m["name"]]
         a, b = axes[0, j], axes[1, j]
@@ -231,7 +241,6 @@ def main():
         b.set_xticklabels([str(t) for t in ticks], fontsize=6.5)
         b.xaxis.set_minor_locator(plt.NullLocator())
         b.set_xlim(0.5, 200)
-        b.set_title(f"{m['e0']} epochs (E0)", fontsize=8)
         print(m["name"], "epoch-sweep replications", n_a, "| E0 evals", len(ens_rows),
               "| budget replications", n_bud, "| full-posterior cost", [round(p[0]) for p in post_pts])
 
@@ -269,7 +278,6 @@ def main():
         c.set_xticklabels(["1", "2", "4", "8", "16"], fontsize=6.5)
         c.xaxis.set_minor_locator(plt.NullLocator())
         c.set_xlim(0.7, 20)
-        c.set_title(f"{WELL} epochs (well fit)", fontsize=8)
         print("   20 epochs: replications", len(ens_c), "| full-posterior cost", [round(p[0], 1) for p in post_c])
 
     for ax in axes.flat:
@@ -281,16 +289,16 @@ def main():
     for ax in axes[1:].flat:
         ax.set_ylim(0.55 if TASK != "wrong" else 0.3, 1.0)
     axes[0, 0].set_ylabel(f"(a) {TASK} AUROC")
-    axes[1, 0].set_ylabel(f"(b) {TASK} AUROC")
+    # rows (b) / (c): the epoch they are at is the band of that label in row (a)
+    axes[1, 0].set_ylabel(f"(b) undertrained (E0)\n{TASK} AUROC")
     if nrow == 3:
-        axes[2, 0].set_ylabel(f"(c) {TASK} AUROC")
+        axes[2, 0].set_ylabel(f"(c) {WELL} epochs, well fit\n{TASK} AUROC")
     axes[0, 0].legend(frameon=False, loc="lower left", fontsize=6.5)
     # rows (b) and (c) share the compute axis: one label, under the middle panel of the last row
     axes[-1, len(MODELS) // 2].set_xlabel("compute (LoRA fine-tunes), rows (b) and (c)" if nrow == 3
                                           else "compute (LoRA fine-tunes)")
     h, lab = axes[1, 0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="lower center", ncol=4, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.01))
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
+    fig.legend(h, lab, loc="lower center", ncol=4, frameon=False, fontsize=7, bbox_to_anchor=(0.5, 0.0))
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight")
     fig.savefig(Path(args.out).with_suffix(".png"), dpi=200, bbox_inches="tight")

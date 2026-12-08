@@ -98,20 +98,20 @@ supported is known by construction.
 \begin{table}[h]
 \centering
 \small
-\begin{tabular}{r c l c}
+\begin{tabular}{r c c c}
 \toprule
-authors & exposure $f$ & pairs trained per author & pairs held out per author \\
+authors & times each trained pair is seen ($f$) & trained pairs & held-out pairs \\
 \midrule
 40 & 0 & -- & 15 \\
-60 & 1 & 10, each seen once & 5 \\
-40 & 2 & 10, each seen twice & 5 \\
-20 & 4 & 10, each seen 4 times & 5 \\
-10 & 8 & 10, each seen 8 times & 5 \\
+60 & 1 & 10 & 5 \\
+40 & 2 & 10 & 5 \\
+20 & 4 & 10 & 5 \\
+10 & 8 & 10 & 5 \\
 \midrule
-170 of 200 & & 1300 pairs in 3000 documents & 1250 probes \\
+170 of 200 & & 1300 (3000 documents) & 1250 \\
 \bottomrule
 \end{tabular}
-\caption{TOFU design per replication. TOFU has 200 fictitious authors
+\caption{TOFU design per replication, pairs per author. TOFU has 200 fictitious authors
 with 20 question--answer pairs each; a replication draws which authors
 fill each row and which of their pairs are trained or held out (30
 authors and 5 pairs per author are unused). A training document is one

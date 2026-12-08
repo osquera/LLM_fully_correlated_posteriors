@@ -139,7 +139,7 @@ def main():
         a.set_xlabel("training epochs")
 
         # ---- (b) compute at E0 ----
-        ens_rows, post_pts, bud, n_bud = [], [], {}, 0
+        ens_rows, post_pts, bud, n_bud, map_pts = [], [], {}, 0, []
         for s in REPS:
             r = rep(d / fname(m["e0eval"], s=s))
             if r is None:
@@ -150,6 +150,7 @@ def main():
                 ens_rows.append([sub(r44, 2), sub(r44, 4)] + [sub(r, k) for k in (8, 16, 32)] + [within(r, ENS)])
             else:
                 ens_rows.append([sub(r, k) for k in sizes[:-1]] + [within(r, ENS)])
+            map_pts.append(within(r, "MAP 1-conf"))  # one fine-tune: the MAP's own confidence
             ft = ft_seconds(m, s, d)
             if m["cost"]:
                 post_pts.append((m["cost"], within(r, POST)))
@@ -167,6 +168,9 @@ def main():
             n_bud += got
         if ens_rows:
             band(b, m["sizes"], ens_rows, C["ens"], marker="o", ms=3, lw=1.8, label="ensemble")
+        if map_pts:
+            b.errorbar([1], [np.mean(map_pts)], yerr=[[np.mean(map_pts) - min(map_pts)], [max(map_pts) - np.mean(map_pts)]],
+                       fmt="o", color=C["map"], ms=4, capsize=2, label="MAP 1-conf (1 fine-tune)")
         if bud:  # per sketch size K: mean over the replications that have it, band their min-max
             pts = [np.array(bud[K]) for K in m["Ks"] if K in bud]
             bc = [p[:, 0].mean() for p in pts]
@@ -205,8 +209,9 @@ def main():
     axes[0, 0].set_ylabel("(a) unseen AUROC")
     axes[1, 0].set_ylabel("(b) unseen AUROC")
     axes[0, 0].legend(frameon=False, loc="lower left", fontsize=6.5)
-    axes[1, 0].legend(frameon=False, loc="lower right", fontsize=6.5)
-    fig.tight_layout()
+    h, lab = axes[1, 0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="lower center", ncol=4, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.01))
+    fig.tight_layout(rect=(0, 0.04, 1, 1))
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight")
     fig.savefig(Path(args.out).with_suffix(".png"), dpi=200, bbox_inches="tight")

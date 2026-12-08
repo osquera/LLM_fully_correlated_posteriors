@@ -257,7 +257,7 @@ level, and the posterior varies more between replications. (b) At the
 undertrained epoch: the ensemble saturates by 4--8 members (0.81 at
 135M/360M, 0.71 at Qwen2.5/1.7B); the full posterior (star, cost in
 fine-tunes beside it, error bar the range over replications) is at
-0.89--0.93. Open squares: the posterior on a budget, a fixed sketch of
+0.89--0.93; the grey point at one fine-tune is the MAP's own confidence (0.66--0.69), as an ensemble needs at least two members. Open squares: the posterior on a budget, a fixed sketch of
 $K$ rows per batch with duplicate training texts removed
 (Sec.~\ref{sec:cost}); at 135M it passes the ensemble's ceiling from
 $K=128$ (7 fine-tunes), at 1.7B already at $K=16$ (5 fine-tunes), where at

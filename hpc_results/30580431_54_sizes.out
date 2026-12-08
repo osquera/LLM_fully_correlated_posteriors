@@ -1,0 +1,548 @@
+Tue Dec  8 02:25:35 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 620.70.10              KMD Version: 620.70.10     CUDA UMD Version: 13.5     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA H100 PCIe               On  |   00000000:A1:00.0 Off |                    0 |
+| N/A   54C    P0             52W /  350W |       0MiB /  81559MiB |      0%   E. Process |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+3.12.11 2.11.0+cu128 NVIDIA H100 PCIe sm_90 arch list: ['sm_75', 'sm_80', 'sm_86', 'sm_90', 'sm_100', 'sm_120']
+LOSS_ON=all  adapter=checkpoints/smollm2_lora  token: 8 samples x 500 sweeps -> samples/posterior_token.pt
+trainable params: 7,471,104 || all params: 1,718,847,488 || trainable%: 0.4347
+loss on all: 165033 target tokens of 165033
+epoch 0: train loss = 1.3152
+epoch 1: train loss = 0.6670
+trained in 191s
+saved theta_map to checkpoints/tofuh1p7_3_ep2_lora_timing55
+=== HuggingFaceTB/SmolLM2-1.7B, replication 3, budget at 2 epochs ===
+ParamSpace(P=7,471,104, tensors=240, dtype=torch.float32)
+dedupe: 1300 distinct of 3000 texts
+loss on all: 71491 target tokens
+82 batches, 105856 J^L rows (mode=token)
+WARNING: max kernel residual 1.051e+00 is far above tol=0.0. Lemma 4.3 does not hold at this residual -- raise --n-iterations.
+projected 8 vectors in 1061.6s, kernel_dim = 7470448.6 / P = 7471104, max residual = 1.05e+00
+  precompute 243.2s, J J^T columns formed 1312 for rank 1312
+alpha[measured   ] = 1.9382e+06   => ||delta|| ~ 1.963
+alpha[closed_form] = 1.3331e-01   => ||delta|| ~ 7486
+  measured: tol = 0.004546 nats (0.01 x MAP mean NLL 0.4546); radii min/median/max = 1.963 / 1.963 / 2.642
+
+mean sample norm per method:
+  projected_measured                1.963
+  isotropic_measured                1.963
+
+saved 2 methods x 8 samples to samples/posterior_budget_tofuh1p7_3_k16.pt
+2550 probes; methods ['map', 'token/projected_measured', 'token/isotropic_measured']
+  scored map
+  scored token/projected_measured
+  scored token/isotropic_measured
+
+per training frequency: MAP exact-match accuracy and mean scores
+    f    n    acc            MAP entropy             MAP 1-conf token/projected_measur token/isotropic_measur        Mahalanobis L12               k-NN L12        Mahalanobis L24               k-NN L24
+    0 1250  0.076                  1.087                 0.2769              8.843e-05              9.755e-05                  756.3                 0.2111                   1764                 0.1996
+    1  600  0.423                  1.101                 0.2686              4.799e-05              5.451e-05                  759.1                 0.2126                   1428                 0.1685
+    2  400  0.940                 0.5503                  0.147              5.287e-05              6.067e-05                  757.1                 0.2008                   2044                 0.2288
+    4  200  1.000                 0.1646                0.04172               3.87e-05              4.686e-05                  739.3                 0.1851                   2845                 0.3396
+    8  100  1.000                0.08545                0.02111              2.803e-05              3.484e-05                  707.5                 0.1684                   2766                 0.3444
+
+unseen: 1250 positive / 1300 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.724 / 0.597
+  MAP 1-conf                               0.746 / 0.682
+  token/projected_measured MI              0.779 / 0.727
+  token/isotropic_measured MI              0.765 / 0.718
+  Mahalanobis L12                          0.515 / 0.507
+  k-NN L12                                 0.570 / 0.466
+  Mahalanobis L24                          0.423 / 0.587
+  k-NN L24                                 0.414 / 0.564
+
+rare: 1850 positive / 100 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.999 / 0.995
+  MAP 1-conf                               0.999 / 0.994
+  token/projected_measured MI              0.871 / 0.739
+  token/isotropic_measured MI              0.842 / 0.719
+  Mahalanobis L12                          0.643 / 0.640
+  k-NN L12                                 0.794 / 0.584
+  Mahalanobis L24                          0.075 / 0.244
+  k-NN L24                                 0.054 / 0.163
+
+wrong: 370 positive / 930 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.937 / 0.643
+  MAP 1-conf                               0.944 / 0.718
+  token/projected_measured MI              0.719 / 0.539
+  token/isotropic_measured MI              0.706 / 0.534
+  Mahalanobis L12                          0.479 / 0.512
+  k-NN L12                                 0.640 / 0.451
+  Mahalanobis L24                          0.177 / 0.523
+  k-NN L24                                 0.185 / 0.485
+
+Spearman(score, rarity):
+  MAP entropy                              +0.506
+  MAP 1-conf                               +0.531
+  token/projected_measured MI              +0.487
+  token/isotropic_measured MI              +0.457
+  Mahalanobis L12                          +0.061
+  k-NN L12                                 +0.197
+  Mahalanobis L24                          -0.252
+  k-NN L24                                 -0.265
+
+held-out logistic AUROC, softmax (entropy + 1-conf) -> + log MI:
+  unseen: softmax 0.766
+    token/projected_measured MI              0.820
+    token/isotropic_measured MI              0.813
+  rare: softmax 0.999
+    token/projected_measured MI              0.999
+    token/isotropic_measured MI              0.999
+  wrong: softmax 0.942
+    token/projected_measured MI              0.942
+    token/isotropic_measured MI              0.942
+
+fit cost on the corpus (MAP mean NLL 0.4243, tol 0.004546404480934143):
+  method                                      norm  mean dNLL    worst over tol
+  token/projected_measured                    1.96     0.0001   0.0059    0.000
+  token/isotropic_measured                    1.96     0.0001   0.0098    0.004
+wrote figures/budget_tofuh1p7_3_k16.json
+ParamSpace(P=7,471,104, tensors=240, dtype=torch.float32)
+dedupe: 1300 distinct of 3000 texts
+loss on all: 71491 target tokens
+82 batches, 105856 J^L rows (mode=token)
+WARNING: max kernel residual 7.723e-01 is far above tol=0.0. Lemma 4.3 does not hold at this residual -- raise --n-iterations.
+projected 8 vectors in 2213.0s, kernel_dim = 7466548.7 / P = 7471104, max residual = 7.72e-01
+  precompute 887.8s, J J^T columns formed 5248 for rank 5248
+alpha[measured   ] = 7.4665e+05   => ||delta|| ~ 3.162
+alpha[closed_form] = 9.2662e-01   => ||delta|| ~ 2839
+  measured: tol = 0.004546 nats (0.01 x MAP mean NLL 0.4546); radii min/median/max = 3.162 / 3.162 / 3.162
+
+mean sample norm per method:
+  projected_measured                3.162
+  isotropic_measured                3.162
+
+saved 2 methods x 8 samples to samples/posterior_budget_tofuh1p7_3_k64.pt
+2550 probes; methods ['map', 'token/projected_measured', 'token/isotropic_measured']
+  scored map
+  scored token/projected_measured
+  scored token/isotropic_measured
+
+per training frequency: MAP exact-match accuracy and mean scores
+    f    n    acc            MAP entropy             MAP 1-conf token/projected_measur token/isotropic_measur        Mahalanobis L12               k-NN L12        Mahalanobis L24               k-NN L24
+    0 1250  0.076                  1.087                 0.2769              0.0002047              0.0002534                  756.3                 0.2111                   1764                 0.1996
+    1  600  0.423                  1.101                 0.2686              0.0001031              0.0001415                  759.1                 0.2126                   1428                 0.1685
+    2  400  0.940                 0.5503                  0.147              0.0001104              0.0001576                  757.1                 0.2008                   2044                 0.2288
+    4  200  1.000                 0.1646                0.04172              7.753e-05              0.0001216                  739.3                 0.1851                   2845                 0.3396
+    8  100  1.000                0.08545                0.02111               5.09e-05              9.057e-05                  707.5                 0.1684                   2766                 0.3444
+
+unseen: 1250 positive / 1300 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.724 / 0.597
+  MAP 1-conf                               0.746 / 0.682
+  token/projected_measured MI              0.812 / 0.757
+  token/isotropic_measured MI              0.765 / 0.718
+  Mahalanobis L12                          0.515 / 0.507
+  k-NN L12                                 0.570 / 0.466
+  Mahalanobis L24                          0.423 / 0.587
+  k-NN L24                                 0.414 / 0.564
+
+rare: 1850 positive / 100 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.999 / 0.995
+  MAP 1-conf                               0.999 / 0.994
+  token/projected_measured MI              0.906 / 0.760
+  token/isotropic_measured MI              0.841 / 0.718
+  Mahalanobis L12                          0.643 / 0.640
+  k-NN L12                                 0.794 / 0.584
+  Mahalanobis L24                          0.075 / 0.244
+  k-NN L24                                 0.054 / 0.163
+
+wrong: 370 positive / 930 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.937 / 0.643
+  MAP 1-conf                               0.944 / 0.718
+  token/projected_measured MI              0.735 / 0.526
+  token/isotropic_measured MI              0.706 / 0.534
+  Mahalanobis L12                          0.479 / 0.512
+  k-NN L12                                 0.640 / 0.451
+  Mahalanobis L24                          0.177 / 0.523
+  k-NN L24                                 0.185 / 0.485
+
+Spearman(score, rarity):
+  MAP entropy                              +0.506
+  MAP 1-conf                               +0.531
+  token/projected_measured MI              +0.544
+  token/isotropic_measured MI              +0.456
+  Mahalanobis L12                          +0.061
+  k-NN L12                                 +0.197
+  Mahalanobis L24                          -0.252
+  k-NN L24                                 -0.265
+
+held-out logistic AUROC, softmax (entropy + 1-conf) -> + log MI:
+  unseen: softmax 0.766
+    token/projected_measured MI              0.837
+    token/isotropic_measured MI              0.813
+  rare: softmax 0.999
+    token/projected_measured MI              0.999
+    token/isotropic_measured MI              0.999
+  wrong: softmax 0.942
+    token/projected_measured MI              0.942
+    token/isotropic_measured MI              0.942
+
+fit cost on the corpus (MAP mean NLL 0.4243, tol 0.004546404480934143):
+  method                                      norm  mean dNLL    worst over tol
+  token/projected_measured                    3.16     0.0001   0.0060    0.001
+  token/isotropic_measured                    3.16     0.0001   0.0158    0.033
+wrote figures/budget_tofuh1p7_3_k64.json
+ParamSpace(P=7,471,104, tensors=240, dtype=torch.float32)
+dedupe: 1300 distinct of 3000 texts
+loss on all: 71491 target tokens
+82 batches, 105856 J^L rows (mode=token)
+WARNING: max kernel residual 5.630e-01 is far above tol=0.0. Lemma 4.3 does not hold at this residual -- raise --n-iterations.
+projected 8 vectors in 3153.4s, kernel_dim = 7461245.6 / P = 7471104, max residual = 5.63e-01
+  precompute 1748.3s, J J^T columns formed 10496 for rank 10496
+alpha[measured   ] = 4.2504e+05   => ||delta|| ~ 4.19
+alpha[closed_form] = 2.0053e+00   => ||delta|| ~ 1929
+  measured: tol = 0.004546 nats (0.01 x MAP mean NLL 0.4546); radii min/median/max = 4.19 / 4.19 / 5.048
+
+mean sample norm per method:
+  projected_measured                4.189
+  isotropic_measured                4.191
+
+saved 2 methods x 8 samples to samples/posterior_budget_tofuh1p7_3_k128.pt
+2550 probes; methods ['map', 'token/projected_measured', 'token/isotropic_measured']
+  scored map
+  scored token/projected_measured
+  scored token/isotropic_measured
+
+per training frequency: MAP exact-match accuracy and mean scores
+    f    n    acc            MAP entropy             MAP 1-conf token/projected_measur token/isotropic_measur        Mahalanobis L12               k-NN L12        Mahalanobis L24               k-NN L24
+    0 1250  0.076                  1.087                 0.2769               0.000334              0.0004452                  756.3                 0.2111                   1764                 0.1996
+    1  600  0.423                  1.101                 0.2686              0.0001542              0.0002487                  759.1                 0.2126                   1428                 0.1685
+    2  400  0.940                 0.5503                  0.147              0.0001596              0.0002769                  757.1                 0.2008                   2044                 0.2288
+    4  200  1.000                 0.1646                0.04172              0.0001085              0.0002136                  739.3                 0.1851                   2845                 0.3396
+    8  100  1.000                0.08545                0.02111              6.996e-05              0.0001593                  707.5                 0.1684                   2766                 0.3444
+
+unseen: 1250 positive / 1300 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.724 / 0.597
+  MAP 1-conf                               0.746 / 0.682
+  token/projected_measured MI              0.846 / 0.796
+  token/isotropic_measured MI              0.765 / 0.718
+  Mahalanobis L12                          0.515 / 0.507
+  k-NN L12                                 0.570 / 0.466
+  Mahalanobis L24                          0.423 / 0.587
+  k-NN L24                                 0.414 / 0.564
+
+rare: 1850 positive / 100 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.999 / 0.995
+  MAP 1-conf                               0.999 / 0.994
+  token/projected_measured MI              0.925 / 0.779
+  token/isotropic_measured MI              0.841 / 0.718
+  Mahalanobis L12                          0.643 / 0.640
+  k-NN L12                                 0.794 / 0.584
+  Mahalanobis L24                          0.075 / 0.244
+  k-NN L24                                 0.054 / 0.163
+
+wrong: 370 positive / 930 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.937 / 0.643
+  MAP 1-conf                               0.944 / 0.718
+  token/projected_measured MI              0.756 / 0.530
+  token/isotropic_measured MI              0.706 / 0.534
+  Mahalanobis L12                          0.479 / 0.512
+  k-NN L12                                 0.640 / 0.451
+  Mahalanobis L24                          0.177 / 0.523
+  k-NN L24                                 0.185 / 0.485
+
+Spearman(score, rarity):
+  MAP entropy                              +0.506
+  MAP 1-conf                               +0.531
+  token/projected_measured MI              +0.601
+  token/isotropic_measured MI              +0.456
+  Mahalanobis L12                          +0.061
+  k-NN L12                                 +0.197
+  Mahalanobis L24                          -0.252
+  k-NN L24                                 -0.265
+
+held-out logistic AUROC, softmax (entropy + 1-conf) -> + log MI:
+  unseen: softmax 0.766
+    token/projected_measured MI              0.858
+    token/isotropic_measured MI              0.813
+  rare: softmax 0.999
+    token/projected_measured MI              0.999
+    token/isotropic_measured MI              0.999
+  wrong: softmax 0.942
+    token/projected_measured MI              0.942
+    token/isotropic_measured MI              0.942
+
+fit cost on the corpus (MAP mean NLL 0.4243, tol 0.004546404480934143):
+  method                                      norm  mean dNLL    worst over tol
+  token/projected_measured                    4.19     0.0002   0.0097    0.001
+  token/isotropic_measured                    4.19     0.0003   0.0211    0.077
+wrote figures/budget_tofuh1p7_3_k128.json
+ParamSpace(P=7,471,104, tensors=240, dtype=torch.float32)
+dedupe: 1300 distinct of 3000 texts
+loss on all: 71491 target tokens
+82 batches, 105856 J^L rows (mode=token)
+WARNING: max kernel residual 3.252e-01 is far above tol=0.0. Lemma 4.3 does not hold at this residual -- raise --n-iterations.
+projected 8 vectors in 4931.6s, kernel_dim = 7451392.6 / P = 7471104, max residual = 3.25e-01
+  precompute 3481.0s, J J^T columns formed 20965 for rank 20914
+alpha[measured   ] = 1.3014e+05   => ||delta|| ~ 7.567
+alpha[closed_form] = 4.0096e+00   => ||delta|| ~ 1363
+  measured: tol = 0.004546 nats (0.01 x MAP mean NLL 0.4546); radii min/median/max = 7.567 / 8.66 / 8.66
+
+mean sample norm per method:
+  projected_measured                7.565
+  isotropic_measured                7.574
+
+saved 2 methods x 8 samples to samples/posterior_budget_tofuh1p7_3_k256.pt
+2550 probes; methods ['map', 'token/projected_measured', 'token/isotropic_measured']
+  scored map
+  scored token/projected_measured
+  scored token/isotropic_measured
+
+per training frequency: MAP exact-match accuracy and mean scores
+    f    n    acc            MAP entropy             MAP 1-conf token/projected_measur token/isotropic_measur        Mahalanobis L12               k-NN L12        Mahalanobis L24               k-NN L24
+    0 1250  0.076                  1.087                 0.2769              0.0009939               0.001451                  756.3                 0.2111                   1764                 0.1996
+    1  600  0.423                  1.101                 0.2686              0.0004051              0.0008131                  759.1                 0.2126                   1428                 0.1685
+    2  400  0.940                 0.5503                  0.147              0.0003897              0.0009063                  757.1                 0.2008                   2044                 0.2288
+    4  200  1.000                 0.1646                0.04172              0.0002448              0.0006994                  739.3                 0.1851                   2845                 0.3396
+    8  100  1.000                0.08545                0.02111              0.0001587              0.0005223                  707.5                 0.1684                   2766                 0.3444
+
+unseen: 1250 positive / 1300 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.724 / 0.597
+  MAP 1-conf                               0.746 / 0.682
+  token/projected_measured MI              0.887 / 0.845
+  token/isotropic_measured MI              0.764 / 0.717
+  Mahalanobis L12                          0.515 / 0.507
+  k-NN L12                                 0.570 / 0.466
+  Mahalanobis L24                          0.423 / 0.587
+  k-NN L24                                 0.414 / 0.564
+
+rare: 1850 positive / 100 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.999 / 0.995
+  MAP 1-conf                               0.999 / 0.994
+  token/projected_measured MI              0.943 / 0.817
+  token/isotropic_measured MI              0.839 / 0.716
+  Mahalanobis L12                          0.643 / 0.640
+  k-NN L12                                 0.794 / 0.584
+  Mahalanobis L24                          0.075 / 0.244
+  k-NN L24                                 0.054 / 0.163
+
+wrong: 370 positive / 930 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.937 / 0.643
+  MAP 1-conf                               0.944 / 0.718
+  token/projected_measured MI              0.794 / 0.546
+  token/isotropic_measured MI              0.705 / 0.535
+  Mahalanobis L12                          0.479 / 0.512
+  k-NN L12                                 0.640 / 0.451
+  Mahalanobis L24                          0.177 / 0.523
+  k-NN L24                                 0.185 / 0.485
+
+Spearman(score, rarity):
+  MAP entropy                              +0.506
+  MAP 1-conf                               +0.531
+  token/projected_measured MI              +0.672
+  token/isotropic_measured MI              +0.455
+  Mahalanobis L12                          +0.061
+  k-NN L12                                 +0.197
+  Mahalanobis L24                          -0.252
+  k-NN L24                                 -0.265
+
+held-out logistic AUROC, softmax (entropy + 1-conf) -> + log MI:
+  unseen: softmax 0.766
+    token/projected_measured MI              0.888
+    token/isotropic_measured MI              0.813
+  rare: softmax 0.999
+    token/projected_measured MI              0.999
+    token/isotropic_measured MI              0.999
+  wrong: softmax 0.942
+    token/projected_measured MI              0.942
+    token/isotropic_measured MI              0.942
+
+fit cost on the corpus (MAP mean NLL 0.4243, tol 0.004546404480934143):
+  method                                      norm  mean dNLL    worst over tol
+  token/projected_measured                    7.57     0.0004   0.0129    0.002
+  token/isotropic_measured                    7.57     0.0009   0.0386    0.266
+wrote figures/budget_tofuh1p7_3_k256.json
+ParamSpace(P=7,471,104, tensors=240, dtype=torch.float32)
+dedupe: 1300 distinct of 3000 texts
+loss on all: 71491 target tokens
+82 batches, 105856 J^L rows (mode=token)
+WARNING: max kernel residual 4.571e-01 is far above tol=0.0. Lemma 4.3 does not hold at this residual -- raise --n-iterations.
+projected 8 vectors in 8386.6s, kernel_dim = 7448404.0 / P = 7471104, max residual = 4.57e-01
+  precompute 6918.4s, J J^T columns formed 41701 for rank 36789
+alpha[measured   ] = 7.4484e+05   => ||delta|| ~ 3.162
+alpha[closed_form] = 4.6175e+00   => ||delta|| ~ 1270
+  measured: tol = 0.004546 nats (0.01 x MAP mean NLL 0.4546); radii min/median/max = 3.162 / 3.652 / 3.652
+
+mean sample norm per method:
+  projected_measured                3.161
+  isotropic_measured                3.166
+
+saved 2 methods x 8 samples to samples/posterior_budget_tofuh1p7_3_k512.pt
+2550 probes; methods ['map', 'token/projected_measured', 'token/isotropic_measured']
+  scored map
+  scored token/projected_measured
+  scored token/isotropic_measured
+
+per training frequency: MAP exact-match accuracy and mean scores
+    f    n    acc            MAP entropy             MAP 1-conf token/projected_measur token/isotropic_measur        Mahalanobis L12               k-NN L12        Mahalanobis L24               k-NN L24
+    0 1250  0.076                  1.087                 0.2769              0.0001703               0.000254                  756.3                 0.2111                   1764                 0.1996
+    1  600  0.423                  1.101                 0.2686              6.713e-05              0.0001419                  759.1                 0.2126                   1428                 0.1685
+    2  400  0.940                 0.5503                  0.147              6.434e-05              0.0001579                  757.1                 0.2008                   2044                 0.2288
+    4  200  1.000                 0.1646                0.04172              3.936e-05              0.0001219                  739.3                 0.1851                   2845                 0.3396
+    8  100  1.000                0.08545                0.02111              2.652e-05              9.079e-05                  707.5                 0.1684                   2766                 0.3444
+
+unseen: 1250 positive / 1300 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.724 / 0.597
+  MAP 1-conf                               0.746 / 0.682
+  token/projected_measured MI              0.893 / 0.857
+  token/isotropic_measured MI              0.765 / 0.718
+  Mahalanobis L12                          0.515 / 0.507
+  k-NN L12                                 0.570 / 0.466
+  Mahalanobis L24                          0.423 / 0.587
+  k-NN L24                                 0.414 / 0.564
+
+rare: 1850 positive / 100 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.999 / 0.995
+  MAP 1-conf                               0.999 / 0.994
+  token/projected_measured MI              0.937 / 0.818
+  token/isotropic_measured MI              0.841 / 0.718
+  Mahalanobis L12                          0.643 / 0.640
+  k-NN L12                                 0.794 / 0.584
+  Mahalanobis L24                          0.075 / 0.244
+  k-NN L24                                 0.054 / 0.163
+
+wrong: 370 positive / 930 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.937 / 0.643
+  MAP 1-conf                               0.944 / 0.718
+  token/projected_measured MI              0.797 / 0.561
+  token/isotropic_measured MI              0.706 / 0.534
+  Mahalanobis L12                          0.479 / 0.512
+  k-NN L12                                 0.640 / 0.451
+  Mahalanobis L24                          0.177 / 0.523
+  k-NN L24                                 0.185 / 0.485
+
+Spearman(score, rarity):
+  MAP entropy                              +0.506
+  MAP 1-conf                               +0.531
+  token/projected_measured MI              +0.680
+  token/isotropic_measured MI              +0.456
+  Mahalanobis L12                          +0.061
+  k-NN L12                                 +0.197
+  Mahalanobis L24                          -0.252
+  k-NN L24                                 -0.265
+
+held-out logistic AUROC, softmax (entropy + 1-conf) -> + log MI:
+  unseen: softmax 0.766
+    token/projected_measured MI              0.894
+    token/isotropic_measured MI              0.813
+  rare: softmax 0.999
+    token/projected_measured MI              0.999
+    token/isotropic_measured MI              0.999
+  wrong: softmax 0.942
+    token/projected_measured MI              0.942
+    token/isotropic_measured MI              0.942
+
+fit cost on the corpus (MAP mean NLL 0.4243, tol 0.004546404480934143):
+  method                                      norm  mean dNLL    worst over tol
+  token/projected_measured                    3.16     0.0001   0.0072    0.000
+  token/isotropic_measured                    3.17     0.0001   0.0159    0.033
+wrote figures/budget_tofuh1p7_3_k512.json
+
+------------------------------------------------------------
+Sender: LSF System <lsfadmin@hpc.dtu.dk>
+Subject: Job 30580431[54]: <pb_sizes[1-108]%8> in cluster <dcc> Done
+
+Job <pb_sizes[1-108]%8> was submitted from host <gbarlogin1> by user <s214611> in cluster <dcc> at Fri Dec  4 08:27:16 2026
+Job was executed on host(s) <4*n-62-12-89>, in queue <gpuh100>, as user <s214611> in cluster <dcc> at Tue Dec  8 02:25:34 2026
+</zhome/a6/3/168212> was used as the home directory.
+</zhome/a6/3/168212/LLM_fully_correlated_posteriors> was used as the working directory.
+Started at Tue Dec  8 02:25:34 2026
+Terminated at Tue Dec  8 10:30:25 2026
+Results reported at Tue Dec  8 10:30:25 2026
+
+Your job looked like:
+
+------------------------------------------------------------
+# LSBATCH: User input
+#!/bin/sh
+# E55: report Figure 1 at SmolLM2-360M, SmolLM2-1.7B and Qwen2.5-0.5B
+# (135M: E44, E45, E52-E54). TOFU, replications 1-3, each model at its
+# undertrained epoch E0 (largest with trained accuracy <= 0.85: 1.7B and
+# Qwen2.5 = 2 (E48, E50); 360M from 55a).
+#   (a) epoch sweep: at 1, 2, 3, 5, 8, 12, 20 epochs (E0 among them) the MAP, a
+#       timing fine-tune, 8 members and the posterior at 5 sweeps (sketch
+#       192 adaptive, no dedupe), exactly as E45 / E54 at 135M.
+#       -> figures/<pref>_ep<E>_eval.json
+#   (b) at E0: 16 members (2/4/8/16 groups) and the full posterior
+#       (360M only; 1.7B / Qwen2.5 have them: tofuh1p7_eval<s>,
+#       tofuh_qw25_eval<s>) -> figures/<pref0>_eval<s>.json; and the budget
+#       curve as E52 / E53: dedupe, fixed sketch K = 16 / 64 / 128 / 256 /
+#       512 with stored bases, alpha on 16 batches
+#       -> figures/budget_<pref>_k<K>.json, cost unit a timing fine-tune on
+#       the same node.
+#   135M (block 4) only gets the 1- and 2-epoch points; the rest exists
+#       (E44, E45, E52-E54), so every model has the same epoch grid.
+# Elements: i = 1..108; model = (i-1)/27 (360M, 1.7B, Qwen2.5, 135M),
+# replication = (i-1)%27/9 + 1, slot = (i-1)%9: E0, 1, 2, 3, 5, 8, 12, 20,
+# budget. Slots already done, or equal to E0, exit at once. At 1 epoch the
+# models have learned little (trained accuracy ~0.4 at 1.7B): the far edge
+# of the undertrained regime.
+# Models must be in the HF cache (all three were used before).
+# Disk: /work3 is nearly full, so at most 8 elements run at once (%8) and
+# ensemble members are deleted once their eval JSON exists (~1-2 GB of
+# samples per running element, ~3 GB of checkpoints kept in total).
+# Longest elements (1.7B, 20 epochs; 1.7B budget): ~10-12 h; ~70 of the
+# 108 elements do real work.
+#   j=$(bsub < scripts/hpc/55a_tofu_360m_epoch.lsf | grep -o '[0-9]\+' | head -1)
+#   bsub -w "done($j)" < scripts/hpc/55_tofu_sizes.lsf
+#BSUB -J "pb_sizes[1-108]%8"
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=48GB]"
+#BSUB -W 24:00
+#BSUB -o logs/%J_%I_sizes.out
+#BSUB -e logs/%J_%I_sizes.err
+
+. scripts/hpc/env.sh
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+FRAC=${FRAC:-0.8}
+i=$LSB_JOBINDEX
+mi=$(( (i - 1) / 27 ))
+s=$(( (i - 1) % 27 / 9 + 1 ))
+slot=$(( (i - 1) % 9 ))
+LORA="--lora-targets q_proj v_proj gate_proj up_proj down_proj"
+
+(... more ...)
+------------------------------------------------------------
+
+Successfully completed.
+
+Resource usage summary:
+
+    CPU time :                                   37459.00 sec.
+    Max Memory :                                 5272 MB
+    Average Memory :                             2312.97 MB
+    Total Requested Memory :                     196608.00 MB
+    Delta Memory :                               191336.00 MB
+    Max Swap :                                   -
+    Max Processes :                              5
+    Max Threads :                                19
+    Run time :                                   29091 sec.
+    Turnaround time :                            352989 sec.
+
+The output (if any) is above this job summary.
+
+
+
+PS:
+
+Read file <logs/30580431_54_sizes.err> for stderr output of this job.
+

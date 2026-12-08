@@ -249,8 +249,7 @@ $[+0.170, +0.196]$.}
 \includegraphics[width=\textwidth]{fig_tofu_sizes.pdf}
 \caption{TOFU, unseen within-entropy AUROC at four model sizes
 (\emph{preliminary}: the 360M and Qwen2.5 runs are in progress; 360M has
-one replication, Qwen2.5 only its undertrained point, 1.7B lacks
-replication 3 at 12 and 20 epochs). (a) Over training length, the
+one replication, Qwen2.5 only its undertrained point). (a) Over training length, the
 undertrained epoch shaded: the posterior is ahead while the model is
 undertrained, most at 1 epoch, where the 8-member ensemble is below chance
 (0.41--0.44 at 360M and 1.7B); once the model is fit the two are about
@@ -295,7 +294,7 @@ Panel (b) shows that the early gap is not a matter of ensemble size. The
 ensemble's signal saturates at 4--8 members at every size, so spending the
 posterior's compute on 48 members (135M) does not close it. The posterior
 on a budget does better with size: at 1.7B a sketch of $K=16$ (5
-fine-tunes) already beats every ensemble (0.74--0.77 against 0.71).
+fine-tunes) already beats every ensemble (0.73--0.77 against 0.71).
 
 The wrong-answer task in this regime is a negative result: the
 posterior's within-entropy AUROC is 0.49--0.62 and the ensemble's

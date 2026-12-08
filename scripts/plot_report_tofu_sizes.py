@@ -232,7 +232,6 @@ def main():
         b.xaxis.set_minor_locator(plt.NullLocator())
         b.set_xlim(0.5, 200)
         b.set_title(f"{m['e0']} epochs (E0)", fontsize=8)
-        b.set_xlabel("compute (fine-tunes)")
         print(m["name"], "epoch-sweep replications", n_a, "| E0 evals", len(ens_rows),
               "| budget replications", n_bud, "| full-posterior cost", [round(p[0]) for p in post_pts])
 
@@ -271,7 +270,6 @@ def main():
         c.xaxis.set_minor_locator(plt.NullLocator())
         c.set_xlim(0.7, 20)
         c.set_title(f"{WELL} epochs (well fit)", fontsize=8)
-        c.set_xlabel("compute (fine-tunes)")
         print("   20 epochs: replications", len(ens_c), "| full-posterior cost", [round(p[0], 1) for p in post_c])
 
     for ax in axes.flat:
@@ -287,6 +285,9 @@ def main():
     if nrow == 3:
         axes[2, 0].set_ylabel(f"(c) {TASK} AUROC")
     axes[0, 0].legend(frameon=False, loc="lower left", fontsize=6.5)
+    # rows (b) and (c) share the compute axis: one label, under the middle panel of the last row
+    axes[-1, len(MODELS) // 2].set_xlabel("compute (LoRA fine-tunes), rows (b) and (c)" if nrow == 3
+                                          else "compute (LoRA fine-tunes)")
     h, lab = axes[1, 0].get_legend_handles_labels()
     fig.legend(h, lab, loc="lower center", ncol=4, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.01))
     fig.tight_layout(rect=(0, 0.03, 1, 1))

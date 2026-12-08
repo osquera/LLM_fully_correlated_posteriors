@@ -74,6 +74,24 @@ def fname(pattern, **kw):
     return pattern(**kw) if callable(pattern) else pattern.format(**kw)
 
 
+FT135_20 = {1: 410, 2: 411, 3: 413}  # 135M 20-epoch fine-tune seconds (E45 / E54 logs, H100)
+WELL = 20  # epochs of the well-fit row (c)
+
+
+def ft_seconds_at(m, s, e, logs: Path):
+    """Median fine-tune seconds of the E55 element for this model / replication / epoch count."""
+    if m["name"] == "SmolLM2-135M":
+        return FT135_20[s] if e == 20 else None
+    header = f"=== {m['hf']}, replication {s}, {e} epochs,"
+    for log in sorted(logs.glob("*_sizes.out")):
+        t = log.read_text(errors="ignore")
+        if header in t:
+            got = [float(x) for x in re.findall(r"trained in (\d+)s", t)]
+            if got:
+                return float(np.median(got))
+    return None
+
+
 def ft_seconds(m, s, logs: Path):
     """Fine-tune seconds at E0: fixed, or the E55 budget element's timing run."""
     if isinstance(m["ft"], dict):
@@ -113,7 +131,8 @@ def main():
           "Qwen2.5-0.5B": "Qwen/Qwen2.5-0.5B", "Qwen3-0.6B": "Qwen/Qwen3-0.6B", "SmolLM2-1.7B": "HuggingFaceTB/SmolLM2-1.7B"}
 
     plt.rcParams.update({"font.size": 8})
-    fig, axes = plt.subplots(2, len(MODELS), figsize=(8.8, 4.6), sharey="row")
+    nrow = 3 if TASK != "wrong" else 2  # at 20 epochs there are no wrong answers left
+    fig, axes = plt.subplots(nrow, len(MODELS), figsize=(8.8, 2.3 * nrow), sharey="row")
     for j, m in enumerate(MODELS):
         m["hf"] = hf[m["name"]]
         a, b = axes[0, j], axes[1, j]
@@ -210,20 +229,60 @@ def main():
         print(m["name"], "epoch-sweep replications", n_a, "| E0 evals", len(ens_rows),
               "| budget replications", n_bud, "| full-posterior cost", [round(p[0]) for p in post_pts])
 
+        # ---- (c) compute when well fit (20 epochs): 2 / 4 / 8 members, the full posterior ----
+        if nrow < 3:
+            continue
+        c = axes[2, j]
+        ens_c, post_c, map_c = [], [], []
+        for s in REPS:
+            f = d / fname(m["ep"], s=s, e=WELL)
+            r = rep(f)
+            if r is None:
+                continue
+            ens_c.append([sub(r, 2), sub(r, 4), within(r, ENS)])
+            map_c.append(within(r, "MAP 1-conf"))
+            fi, ft = d / f"posterior_{f.name}", ft_seconds_at(m, s, WELL, d)
+            if fi.exists() and ft:
+                t = json.loads(fi.read_text())["info"]["timings"]
+                post_c.append(((t["projection"] + t["measure_alpha"]) / ft, within(r, POST)))
+        if ens_c:
+            band(c, [2, 4, 8], ens_c, C["ens"], marker="o", ms=3, lw=1.8)
+            c.errorbar([1], [np.mean(map_c)], yerr=[[np.mean(map_c) - min(map_c)], [max(map_c) - np.mean(map_c)]],
+                       fmt="o", color=C["map"], ms=4, capsize=2)
+        if post_c:
+            x, y = np.array(post_c).T
+            c.errorbar([x.mean()], [y.mean()], yerr=[[y.mean() - y.min()], [y.max() - y.mean()]], fmt="*",
+                       color=C["post"], ms=9, capsize=2)
+            c.annotate(f"{x.mean():.0f}", (x.mean(), y.mean()), xytext=(0, -12), textcoords="offset points",
+                       fontsize=6.5, color=C["post"], ha="center")
+        if len(ens_c) < 3:
+            c.text(0.97, 0.04, "running", transform=c.transAxes, ha="right", va="bottom", fontsize=6,
+                   color="#999999")
+        c.set_xscale("log", base=2)
+        c.set_xticks([1, 2, 4, 8, 16])
+        c.set_xticklabels(["1", "2", "4", "8", "16"], fontsize=6.5)
+        c.xaxis.set_minor_locator(plt.NullLocator())
+        c.set_xlim(0.7, 20)
+        c.set_title(f"{WELL} epochs (well fit)", fontsize=8)
+        c.set_xlabel("compute (fine-tunes)")
+        print("   20 epochs: replications", len(ens_c), "| full-posterior cost", [round(p[0], 1) for p in post_c])
+
     for ax in axes.flat:
         ax.spines[["top", "right"]].set_visible(False)
         ax.grid(axis="y", alpha=0.3)
     for ax in axes[0]:  # at 1 epoch the ensemble can sit below chance
         ax.set_ylim(0.4 if TASK != "wrong" else 0.3, 1.0)
         ax.axhline(0.5, color="#000000", lw=0.6, ls=":", alpha=0.5)
-    for ax in axes[1]:
+    for ax in axes[1:].flat:
         ax.set_ylim(0.55 if TASK != "wrong" else 0.3, 1.0)
     axes[0, 0].set_ylabel(f"(a) {TASK} AUROC")
     axes[1, 0].set_ylabel(f"(b) {TASK} AUROC")
+    if nrow == 3:
+        axes[2, 0].set_ylabel(f"(c) {TASK} AUROC")
     axes[0, 0].legend(frameon=False, loc="lower left", fontsize=6.5)
     h, lab = axes[1, 0].get_legend_handles_labels()
     fig.legend(h, lab, loc="lower center", ncol=4, frameon=False, fontsize=7, bbox_to_anchor=(0.5, -0.01))
-    fig.tight_layout(rect=(0, 0.04, 1, 1))
+    fig.tight_layout(rect=(0, 0.03, 1, 1))
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight")
     fig.savefig(Path(args.out).with_suffix(".png"), dpi=200, bbox_inches="tight")

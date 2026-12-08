@@ -122,6 +122,8 @@ def main():
     ap.add_argument("--dir", default="hpc_results")
     ap.add_argument("--out", default=None)
     ap.add_argument("--task", default="unseen", choices=["unseen", "wrong"])
+    ap.add_argument("--width", type=float, default=8.8, help="figure width in inches (6.69 = A4, 2 cm margins)")
+    ap.add_argument("--pgf", default=None, help="also write a .pgf for \\input, in the document's own font")
     args = ap.parse_args()
     global TASK
     TASK = args.task
@@ -134,9 +136,14 @@ def main():
     nrow = 3 if TASK != "wrong" else 2  # at 20 epochs there are no wrong answers left
     # row (a) needs room for its x label; rows (b) and (c) share theirs, so they sit close together
     ncol = len(MODELS)
-    fig = plt.figure(figsize=(8.8, 1.75 * nrow + 0.7))
+    if args.pgf:  # text is typeset by the document: serif, the document's font
+        plt.rcParams.update({"pgf.texsystem": "pdflatex", "pgf.rcfonts": False, "font.family": "serif"})
+    # margins in inches (text sizes are fixed in points, so they must not scale with the width)
+    W = args.width
+    H = 1.45 * nrow * W / 8.8 + 1.15
+    fig = plt.figure(figsize=(W, H))
     gs = fig.add_gridspec(nrow + 1, ncol, height_ratios=[1, 0.1] + [1] * (nrow - 1), hspace=0.3, wspace=0.12,
-                          left=0.085, right=0.995, top=0.94, bottom=0.115 if nrow == 3 else 0.15)
+                          left=0.62 / W, right=1 - 0.04 / W, top=1 - 0.36 / H, bottom=0.72 / H)
     axes = np.empty((nrow, ncol), dtype=object)
     for i, gr in enumerate([0] + list(range(2, nrow + 1))):
         for j in range(ncol):
@@ -302,6 +309,8 @@ def main():
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight")
     fig.savefig(Path(args.out).with_suffix(".png"), dpi=200, bbox_inches="tight")
+    if args.pgf:
+        fig.savefig(args.pgf, backend="pgf")  # no tight crop: the layout keeps everything inside
 
 
 if __name__ == "__main__":

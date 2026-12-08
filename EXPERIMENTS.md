@@ -2122,7 +2122,18 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   K = 16 / 64 / 128 / 256 / 512 at 5.4 / 11.7 / 17.1 / 26.7 / 45.8
   fine-tunes give 0.740 / 0.767 / 0.801 / 0.850 / 0.860 (full posterior
   0.881); with replication 1 the same shape: above every ensemble from
-  K = 16, within 0.02-0.03 of the full posterior at K = 256-512. TOFU, replications 1-3, SmolLM2-360M,
+  K = 16, within 0.02-0.03 of the full posterior at K = 256-512.
+  2026-12-08: 1.7B complete (all 27 elements of 30580431 "Successfully
+  completed"). Replication 3: 12 epochs 0.985 / 0.961 / 0.789 (posterior /
+  ensemble 8 / MAP 1-conf), 20 epochs 0.990 / 0.999 / 0.826. Means over 3
+  replications: 12 epochs 0.967 / 0.934, 20 epochs 0.917 / 0.943 (ensemble
+  ahead once fit, posterior spread 0.81-0.99). Budget, replication 3
+  (timing 191 s): K = 16 / 64 / 128 / 256 / 512 at 5.2 / 11.2 / 16.2 / 25.5 /
+  43.5 fine-tunes give 0.727 / 0.757 / 0.796 / 0.845 / 0.857 (full 0.884).
+  Mean budget curve: 0.747 / 0.776 / 0.811 / 0.858 / 0.868 at ~5 / 11 / 17 /
+  26 / 44 fine-tunes, against ensembles 0.70-0.71 and the full posterior
+  0.892 at ~94. 360M array 30583313 started (elements 5, 6 running).
+  TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with
   trained accuracy <= 0.85). (a) Epoch sweep at 1 / 2 / 3 / 5 / 8 / 12 / 20

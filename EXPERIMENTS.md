@@ -2167,6 +2167,19 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   109-135, E0 = 2 (E50: trained accuracy 0.68-0.71 at 2 epochs, 0.86 at 3);
   submitted as job 30654684 (-W 8:00, %2). Its E0 evals (E50) exist on the
   cluster, so slot 0 exits.
+  2026-12-09: 360M replication 1 complete (elements 4-9 of 30583313, all
+  "Successfully completed", 2.4-3.3 h each). Epoch sweep (posterior /
+  ensemble 8 / MAP 1-conf): 1 0.837 / 0.444 / 0.519, 2 0.871 / 0.665 / 0.639,
+  3 (E0) 0.924 / 0.816 / 0.694, 5 0.958 / 0.907 / 0.825, 8 0.962 / 0.912 /
+  0.879, 12 0.984 / 0.951 / 0.775, 20 0.953 / 0.953 / 0.669: the posterior
+  leads to 12 epochs, level at 20. Budget (timing fine-tune 104 s): K = 16 /
+  64 / 128 / 256 / 512 at 1.2 / 6.2 / 10.4 / 17.0 / 29.5 fine-tunes give
+  0.769 / 0.802 / 0.837 / 0.888 / 0.914 (full 0.924 at ~58; ensemble ceiling
+  0.817, passed from K = 128). At 20 epochs the full posterior costs 6.9
+  fine-tunes. Qwen2.5 replication 1 at 1 epoch: 0.851 / 0.487 / 0.591.
+  Throughput down to 1 element at a time; ~55 working elements left,
+  finish estimated 2026-12-13 to 16, and the 2026-12-14 20:00 service
+  window blocks starts from about midday that day.
   TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with

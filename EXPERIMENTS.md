@@ -2180,6 +2180,21 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   Throughput down to 1 element at a time; ~55 working elements left,
   finish estimated 2026-12-13 to 16, and the 2026-12-14 20:00 service
   window blocks starts from about midday that day.
+  2026-12-10: 360M replication 2 complete (elements 10-18 of 30583313).
+  Epoch sweep (posterior / ensemble 8 / MAP 1-conf): 1 0.830 / 0.449 /
+  0.544, 2 0.862 / 0.629 / 0.621, 3 (E0) 0.906 / 0.808 / 0.685, 5 0.963 /
+  0.907 / 0.762, 8 0.989 / 0.968 / 0.887, 12 0.899 / 0.978 / 0.711, 20
+  0.894 / 0.996 / 0.697. Same shape as replication 1 up to 8 epochs, but the
+  flip comes earlier and is larger: the ensemble leads by 0.08-0.10 at 12
+  and 20 epochs (as 1.7B, where the posterior's well-fit spread is
+  0.81-0.99). E0 ensemble sizes 2 / 4 / 8: 0.781 / 0.800 / 0.806. Wrong task
+  at E0: 0.453 / 0.479 / 0.762 (MAP best, as everywhere). Budget (timing
+  fine-tune 92 s): K = 16 / 64 / 128 / 256 / 512 at 1.1 / 6.2 / 10.1 / 16.6
+  / 28.6 fine-tunes give 0.742 / 0.777 / 0.811 / 0.866 / 0.895 (full 0.906
+  at ~82; the 58 of replication 1 used a 104 s timing fine-tune). Qwen2.5
+  replication 1 at 3 epochs: 0.926 / 0.767 / 0.691. Queue: 30583313 9
+  pending (360M replication 3), 30583314 50, 30654684 27, none running at
+  the check; /work3 162 GiB.
   TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with

@@ -2195,6 +2195,18 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   replication 1 at 3 epochs: 0.926 / 0.767 / 0.691. Queue: 30583313 9
   pending (360M replication 3), 30583314 50, 30654684 27, none running at
   the check; /work3 162 GiB.
+  2026-12-11: 360M replication 3, elements 19-25 (all but 20 epochs,
+  running, and the budget curve, pending). Epoch sweep: 1 0.784 / 0.441 /
+  0.534, 2 0.844 / 0.603 / 0.600, 3 (E0) 0.908 / 0.819 / 0.702, 5 0.951 /
+  0.941 / 0.788, 8 0.934 / 0.955 / 0.613, 12 0.969 / 0.952 / 0.906. Lead at
+  1-3 epochs 0.09-0.34 in all three replications; level from 5 epochs.
+  Ensemble sizes 2 / 4 / 8 at E0: 0.792 / 0.814 / 0.817. Wrong at E0: 0.415
+  / 0.448 / 0.792. Full posterior ~69 fine-tunes (6300 s, timing fine-tune
+  91 s). 360M now has all three E0 evals, so the exposure figure gains it
+  (f = 1: posterior 0.919, ensemble 0.823, MAP 0.544). Qwen2.5 replication
+  1 at 5 epochs: 0.954 / 0.814 / 0.768. Queue 2026-12-11: 30583313 26
+  running, 27 pending; 30583314 49 pending; 30654684 27 pending; /work3
+  174 GiB.
   TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with

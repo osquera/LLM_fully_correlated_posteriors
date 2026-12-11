@@ -26,6 +26,7 @@ ENS = "baseline/lora_ensemble MI"
 C = {"post": "#257de0", "ens": "#f47230", "map": "#8a8a8a"}
 EPOCHS = [1, 2, 3, 5, 8, 12, 20]
 REPS = (1, 2, 3)
+QWEN_EPOCHS = [1, 2, 3, 5, 8, 20]  # 12 epochs cut for the Qwen models (queue time, 2026-12-11)
 
 
 def ep135(s, e):
@@ -42,10 +43,10 @@ MODELS = [
          budget="budget_tofuh360_{s}_k{K}", info="posterior_tofuh360_eval{s}.json", cost=None,
          Ks=[16, 64, 128, 256, 512], sizes=[2, 4, 8, 16], ft=None),
     dict(name="Qwen2.5-0.5B", e0=2, e0eval="tofuh_qw25_eval{s}.json", ep="tofuh_qw25_{s}_ep{e}_eval.json",
-         budget="budget_tofuh_qw25_{s}_k{K}", info="posterior_tofuh_qw25_{s}.json", cost=None,
+         budget="budget_tofuh_qw25_{s}_k{K}", info="posterior_tofuh_qw25_{s}.json", cost=None, epochs=QWEN_EPOCHS,
          Ks=[16, 64, 128, 256, 512], sizes=[2, 4, 8, 16], ft=67),
     dict(name="Qwen3-0.6B", e0=2, e0eval="tofuh_qw3_eval{s}.json", ep="tofuh_qw3_{s}_ep{e}_eval.json",
-         budget="budget_tofuh_qw3_{s}_k{K}", info="posterior_tofuh_qw3_{s}.json", cost=None,
+         budget="budget_tofuh_qw3_{s}_k{K}", info="posterior_tofuh_qw3_{s}.json", cost=None, epochs=QWEN_EPOCHS,
          Ks=[16, 64, 128, 256, 512], sizes=[2, 4, 8, 16], ft=None),
     dict(name="SmolLM2-1.7B", e0=2, e0eval="tofuh1p7_eval{s}.json", ep="tofuh1p7_{s}_ep{e}_eval.json",
          budget="budget_tofuh1p7_{s}_k{K}", info="posterior_tofuh1p7_{s}.json", cost=None,
@@ -156,7 +157,8 @@ def main():
 
         # ---- (a) epoch sweep: every epoch with at least one replication ----
         xs, vals = [], {"post": [], "ens": [], "map": []}
-        for e in EPOCHS:
+        m_ep = m.get("epochs", EPOCHS)
+        for e in m_ep:
             rs = [rep(d / (fname(m["e0eval"], s=s) if e == m["e0"] else fname(m["ep"], s=s, e=e))) for s in REPS]
             rs = [r for r in rs if r and r["tasks"][TASK]["n_pos"] >= MIN_POS and r["tasks"][TASK]["n_neg"] >= MIN_POS]
             if not rs:
@@ -181,8 +183,8 @@ def main():
             a.plot(xs, mid, "o-", color=C[k], lw=1.8, ms=3, **kw)
         if xs:
             a.plot(xs, [np.mean(v) for v in vals["map"]], "o--", color=C["map"], lw=1, ms=2.5, label="MAP 1-conf")
-        n_a = f"{len(xs)}/{len(EPOCHS)} epochs"
-        if len(xs) < len(EPOCHS):
+        n_a = f"{len(xs)}/{len(m_ep)} epochs"
+        if len(xs) < len(m_ep):
             a.text(0.97, 0.04, "running" if TASK != "wrong" else "running / <30 errors", transform=a.transAxes, ha="right", va="bottom",
                    fontsize=6, color="#999999")
         a.set_xscale("log")

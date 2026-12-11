@@ -2207,6 +2207,10 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   1 at 5 epochs: 0.954 / 0.814 / 0.768. Queue 2026-12-11: 30583313 26
   running, 27 pending; 30583314 49 pending; 30654684 27 pending; /work3
   174 GiB.
+  12 epochs cut for Qwen2.5 and Qwen3 (2026-12-11, queue time: bkill
+  30583314[61,70,79] and 30654684[115,124,133], ~18 GPU-hours). The three
+  SmolLM2 sizes keep their 12-epoch points (all already run); the figure's
+  Qwen panels use 1 / 2 / 3 / 5 / 8 / 20.
   TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with

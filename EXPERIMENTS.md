@@ -2219,7 +2219,9 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   members). Lost: Qwen2.5 replication 3 at 5 / 8 / 20 epochs and its budget
   (77, 78, 80, 81), 135M at 1-2 epochs (83, 84, 92, 93, 101, 102), Qwen3
   replication 1 budget and replications 2-3 (117-123, 125-132, 134, 135);
-  resubmitted as one array, -W 8:00 %2 (job ID in the next entry).
+  resubmitted as job 30746821 (-W 8:00 %2; submitted over the wider range
+  26-135, the elements with nothing left to do killed so they do not each
+  wait for a slot).
   Results completed before the glitch:
   360M complete. Replication 3 at 20 epochs 0.969 / 0.953 / 0.739; budget
   (timing 102 s) K = 16 / 64 / 128 / 256 / 512 at 1.2 / 6.5 / 10.7 / 17.4 /

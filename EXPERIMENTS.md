@@ -2211,6 +2211,40 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   30583314[61,70,79] and 30654684[115,124,133], ~18 GPU-hours). The three
   SmolLM2 sizes keep their 12-epoch points (all already run); the figure's
   Qwen panels use 1 / 2 / 3 / 5 / 8 / 20.
+  2026-12-12: /work3 glitch (Sat 13:42-14:12). Everything that ran before
+  it completed; the two running elements (77, 78) died with Errno 70 on
+  /work3 and every pending element then started and failed at once (mkdir
+  checkpoints: communication error), so all three arrays emptied. No files
+  were left half-written (77 had saved samples and baselines, 78 all 8
+  members). Lost: Qwen2.5 replication 3 at 5 / 8 / 20 epochs and its budget
+  (77, 78, 80, 81), 135M at 1-2 epochs (83, 84, 92, 93, 101, 102), Qwen3
+  replication 1 budget and replications 2-3 (117-123, 125-132, 134, 135);
+  resubmitted as one array, -W 8:00 %2 (job ID in the next entry).
+  Results completed before the glitch:
+  360M complete. Replication 3 at 20 epochs 0.969 / 0.953 / 0.739; budget
+  (timing 102 s) K = 16 / 64 / 128 / 256 / 512 at 1.2 / 6.5 / 10.7 / 17.4 /
+  30.4 fine-tunes give 0.756 / 0.786 / 0.821 / 0.868 / 0.897, full posterior
+  0.908 at ~62 (69 above was against the epoch-sweep timing run; the figure
+  uses the budget element's). Means over 3 replications: posterior leads by
+  0.09-0.37 at 1-3 epochs, level from 5; at 20 epochs 0.939 / 0.967 with the
+  ensemble ahead in 1 of 3 (replication 2, by 0.10).
+  Qwen2.5 replications 1-2 (posterior / ensemble 8 / MAP 1-conf), 1 / 2 / 3
+  / 5 / 8 / 20 epochs: r1 0.851/0.487, 0.904/0.706, 0.926/0.767,
+  0.954/0.814, 0.969/0.843, 0.979/0.904; r2 0.850/0.518, 0.879/0.740,
+  0.944/0.774, 0.978/0.856, 0.975/0.844, 0.999/0.903. Replication 3 at 1 /
+  3 epochs: 0.833/0.505, 0.933/0.791. Budget r1 (timing 67 s): K = 16 / 64
+  / 128 / 256 / 512 at 1.8 / 10.5 / 17.0 / 28.0 / 48.4 give 0.751 / 0.783 /
+  0.821 / 0.868 / 0.893 (full 0.904 at ~114); r2 at 2.1 / 12.4 / 19.9 /
+  32.4 / 56.4 give 0.728 / 0.756 / 0.788 / 0.837 / 0.872. Ensemble ceiling
+  at E0 0.71, passed from K = 16.
+  Qwen3 replication 1: 1 0.837/0.504/0.585, 2 (E0) 0.896/0.727/0.683, 3
+  0.920/0.777/0.741, 5 0.937/0.800/0.728, 8 0.929/0.868/0.756, 20
+  0.982/0.950/0.819.
+  New: in the Qwen family the posterior leads at every training length,
+  20 epochs included (Qwen2.5 0.98-1.00 vs 0.90; Qwen3 0.98 vs 0.95), while
+  in SmolLM2 the ensemble draws level from 5-8 epochs and is ahead at 20 in
+  some replications. At 20 epochs the full posterior costs 8-9 fine-tunes
+  for Qwen against 6-7.5 for SmolLM2.
   TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with

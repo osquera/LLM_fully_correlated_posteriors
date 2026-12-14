@@ -308,7 +308,6 @@ def main():
     axes[1, 0].set_ylabel(f"(b) undertrained\n{TASK} AUROC")
     if nrow == 3:
         axes[2, 0].set_ylabel(f"(c) {WELL} epochs, well fit\n{TASK} AUROC")
-    axes[0, 0].legend(frameon=False, loc="lower left", fontsize=6.5)
     # rows (b) and (c) share the compute axis: one label, under the middle panel of the last row
     axes[-1, len(MODELS) // 2].set_xlabel("compute (LoRA fine-tunes), rows (b) and (c)" if nrow == 3
                                           else "compute (LoRA fine-tunes)")

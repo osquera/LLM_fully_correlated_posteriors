@@ -1,0 +1,85 @@
+{
+  "info": {
+    "kernel_dim_est": 3861535.03125,
+    "kernel_residual_mean": 0.7269471660256386,
+    "kernel_residual_max": 0.7715713381767273,
+    "precompute_seconds": 6919.4783103869995,
+    "P": 3899392,
+    "alpha": 1.0,
+    "n_iterations": 5,
+    "solver": "alternating",
+    "n_rows": 234872,
+    "n_target_tokens": 156950,
+    "loss_mode": "token",
+    "loss_on": "all",
+    "projector": "iterative",
+    "kernel_dim": 3861535.03125,
+    "alphas": {
+      "measured": 1537304.719010846,
+      "closed_form": 17.560215213282433
+    },
+    "alpha_tol_nats": 0.005230984687805176,
+    "radii": [
+      2.2752611015245536,
+      2.2752611015245536,
+      2.2752611015245536,
+      2.2752611015245536,
+      2.2752611015245536,
+      2.2752611015245536,
+      1.5848932266235352,
+      1.5848932266235352
+    ],
+    "norms": {
+      "projected_measured": 1.5844331979751587,
+      "isotropic_measured": 1.592538833618164,
+      "projected_closed_form": 468.804443359375,
+      "isotropic_closed_form": 471.2030334472656
+    },
+    "theta_norm_sq": 2155.83740234375,
+    "timings": {
+      "projection": 8517.692068948061,
+      "precompute": 6919.4783103869995,
+      "measure_alpha": 590.3565265031066
+    }
+  },
+  "args": {
+    "base_model": "Qwen/Qwen3-0.6B",
+    "adapter": "checkpoints/tofuh_qw3_1_ep2_lora",
+    "include": [
+      "lora_A",
+      "lora_B"
+    ],
+    "prior_scale": "none",
+    "dataset": "data/tofuh1/corpus.json",
+    "split": "train",
+    "text_field": "text",
+    "max_length": 128,
+    "n_train": 100000,
+    "proj_batch_size": 16,
+    "loss_mode": "token",
+    "loss_on": "all",
+    "projector": "iterative",
+    "max_gb": 8.0,
+    "n_samples": 8,
+    "n_iterations": 5,
+    "solver": "alternating",
+    "snapshots": [],
+    "tol": 0.0,
+    "rtol": 1e-06,
+    "no_acceleration": false,
+    "vec_batch": null,
+    "row_batch": 8,
+    "sketch": 192,
+    "max_sketch_gb": 40.0,
+    "sketch_step": 64,
+    "alpha_tol": 0.01,
+    "alpha_directions": null,
+    "alpha_all_radii": false,
+    "tf32": false,
+    "save_methods": null,
+    "save_dtype": "float32",
+    "out": "samples/posterior_tofuh_qw3_1.pt",
+    "device": "cuda",
+    "seed": 0
+  }
+}

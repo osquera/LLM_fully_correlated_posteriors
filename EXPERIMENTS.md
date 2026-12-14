@@ -2277,6 +2277,10 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   complete. Undertrained (1-3 epochs) the posterior leads in every one of
   the 5 models x 3 replications x epochs measured so far.
   131-132 resubmitted 2026-12-14 as job 30764603 (-W 8:00).
+  Qwen3 full-posterior timings (E50, samples/posterior_tofuh_qw3_<s>.json
+  on the cluster, now in hpc_results): projection + alpha 9108 / 9641 /
+  10359 s, i.e. ~102 / ~94 fine-tunes against the budget elements' timing
+  runs (89 / 103 s); replication 3 gets its cost once element 135 runs.
   TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with

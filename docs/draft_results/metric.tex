@@ -68,9 +68,12 @@ results for undertrained models by at most 0.02.
 \begin{figure}[!htb]
 \centering
 \input{Figures/fig_within.pgf}
-\caption{How the within-entropy AUROC is computed (Qwen2.5-0.5B on TOFU,
-unseen task, one replication). Each dot is a question: its rank in the
-fine-tuned model's predictive entropy (x) and the posterior's score (y).
+\caption{How the within-entropy AUROC is computed, shown for one method:
+the posterior's score on Qwen2.5-0.5B fine-tuned with LoRA on TOFU
+(unseen task, replication 3). Each dot is a question: its rank in the
+fine-tuned model's predictive entropy, which only assigns the bins (x),
+and the posterior's score (y). All AUROCs in the figure are for this
+score.
 Dashed lines cut the questions into entropy quintiles; above each bin are
 its numbers of unseen and seen questions, the AUROC inside the bin and
 its number of (unseen, seen) pairs. (a) Undertrained (2 epochs): every

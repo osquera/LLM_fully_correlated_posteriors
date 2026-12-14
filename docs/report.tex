@@ -251,9 +251,12 @@ so.
 \begin{figure}[t]
 \centering
 \includegraphics[width=\linewidth]{fig_within.pdf}
-\caption{How the within-entropy AUROC is computed (Qwen2.5-0.5B, TOFU,
-unseen task, one replication). Each dot is a probe: its rank in MAP
-predictive entropy (x) and the posterior's MI score (y). Dashed lines cut
+\caption{How the within-entropy AUROC is computed, shown for one method:
+the posterior's MI score on Qwen2.5-0.5B fine-tuned with LoRA on TOFU
+(unseen task, replication 3). Each dot is a probe: its rank in the
+predictive entropy of the fine-tuned model (MAP), which only assigns the
+bins (x), and the posterior's MI score (y). All AUROCs in the figure are
+for this score. Dashed lines cut
 the probes into entropy quintiles; above each bin, its unseen/seen counts,
 the AUROC inside it and its number of (unseen, seen) pairs. (a) Undertrained
 (2 epochs): every bin is mixed and both weightings agree. (b) Well fit (20

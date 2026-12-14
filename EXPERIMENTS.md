@@ -2082,6 +2082,13 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   memorised every score separates it. Within-entropy AUROC is not usable per
   f: from f = 4 only 1-2 of 5 entropy bins hold both classes (spurious dip).
   At 20 epochs every method is >= 0.99 at every f (raw).
+  Updated 2026-12-14 with 3 replications everywhere (360M had 1): posterior
+  0.89-0.92 at f = 1, 0.98-0.99 at f = 8; ensemble 0.74-0.82 at f = 1 (1.7B
+  0.75 -> 0.68 at f = 2); MAP 0.50-0.60 at f = 1, 0.80-0.93 at f = 2; every
+  method 0.94-1.00 from f = 4 (MAP slightly ahead). MAP accuracy 0.35-0.56 /
+  0.87-0.98 / 0.99-1.00. Pair-weighted within-entropy per f checked: still
+  unusable from f = 4 (1-2 of 5 bins mixed), so the figure stays raw. Now
+  Fig. fig:exposure in report.tex and draft_results/results.tex (PGF).
 
 ---
 

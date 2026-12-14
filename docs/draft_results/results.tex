@@ -1,6 +1,7 @@
 % Results section. \input this inside the two-column body; the
 % figure closes and reopens multicols to span the page width.
-% Needs \usepackage{pgf} (tikz loads it) and Figures/fig_tofu_sizes.pgf.
+% Needs \usepackage{pgf} (tikz loads it), Figures/fig_tofu_sizes.pgf and
+% Figures/fig_exposure.pgf.
 
 \subsection*{Results}
 
@@ -25,6 +26,20 @@ training continues the ensemble catches up, and the posterior is ahead
 or level at every training length on every model. At 20 epochs both
 reach 0.94--1.00 (\cref{fig:tofu}c): once a model is well fit, its
 never-trained facts are easy to detect for either method.
+
+\paragraph{Exposure.}
+Splitting the trained facts by how often they were seen shows where the
+posterior's lead comes from (\cref{fig:exposure}). Facts seen once are mostly not
+yet learned (the MAP answers 35--56\% of them correctly); against these,
+the posterior separates never-trained facts with a raw AUROC of
+0.89--0.92, the ensemble 0.74--0.82 and the MAP's confidence 0.50--0.60.
+From two exposures the model answers most trained questions correctly
+(87--98\%) and its confidence alone reaches 0.80--0.93; from four, every
+method reaches 0.94--1.00, the MAP's confidence slightly ahead. The
+posterior's advantage is therefore in facts the model has seen but not
+yet learned: the softmax cannot tell those from never-seen facts, while
+the posterior can, consistent with training having already constrained their
+directions in parameter space.
 
 \paragraph{Cost.}
 At the undertrained point the full posterior costs 60--112 fine-tunes,
@@ -60,5 +75,17 @@ from (add 1). Model loading and scoring are not counted for any method.
 Lines are means over
 the three replications, bands their range.}
 \label{fig:tofu}
+\end{figure}
+\begin{figure}[!htb]
+\centering
+\input{Figures/fig_exposure.pgf}
+\caption{Unseen facts on TOFU by exposure: raw AUROC of never-trained facts ($f=0$) against trained facts seen $f$ times, at each
+model's undertrained epoch (as in \cref{fig:tofu}b): the posterior, an 8-member
+ensemble and the MAP's confidence. Raw AUROC rather than within entropy:
+from $f=4$ the trained facts are memorised and near-certain, so only one
+or two of the five entropy bins hold both classes. Numbers along the top:
+the MAP's accuracy on the trained facts at that $f$. Lines are means over
+the three replications, bands their range.}
+\label{fig:exposure}
 \end{figure}
 \begin{multicols}{2}

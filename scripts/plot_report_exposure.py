@@ -9,7 +9,7 @@ within-entropy AUROC rests on a sliver of the probes (it dips spuriously). Poste
 MAP's accuracy on the trained pairs at each f is printed along the top.
 At each model's undertrained epoch; at 20 epochs every method separates every
 f from f = 0 at raw AUROC >= 0.99 (--well-fit adds that row). Lines are means
-over the replications present, bands their min-max.
+over the three replications, bands their min-max.
 
   uv run python scripts/plot_report_exposure.py --dir hpc_results
 """
@@ -71,12 +71,16 @@ def main():
     ap.add_argument("--dir", default="hpc_results")
     ap.add_argument("--out", default="docs/fig_exposure.pdf")
     ap.add_argument("--well-fit", action="store_true", help="add the 20-epoch row")
+    ap.add_argument("--width", type=float, default=8.8, help="figure width in inches")
+    ap.add_argument("--pgf", default=None, help="also write a .pgf for \\input, in the document's own font")
     args = ap.parse_args()
     d = Path(args.dir)
 
     plt.rcParams.update({"font.size": 8})
+    if args.pgf:  # text is typeset by the document: serif, the document's font
+        plt.rcParams.update({"pgf.texsystem": "pdflatex", "pgf.rcfonts": False, "font.family": "serif"})
     nrow = 2 if args.well_fit else 1
-    fig, axes = plt.subplots(nrow, len(MODELS), figsize=(8.8, 2.1 * nrow + 0.6), sharey=True, squeeze=False)
+    fig, axes = plt.subplots(nrow, len(MODELS), figsize=(args.width, 2.1 * nrow + 0.6), sharey=True, squeeze=False)
     for j, (name, e0, f0, f20) in enumerate(MODELS):
         for i, (pat, ens_key, row) in enumerate(((f0, "baseline/lora_ensemble[8:0] MI", "undertrained"),
                                                  (f20, "baseline/lora_ensemble MI", "20 epochs"))[:nrow]):
@@ -113,11 +117,11 @@ def main():
             ax.spines[["top", "right"]].set_visible(False)
             if i == 0:
                 ax.set_title(f"{name}\n", fontsize=8.5)
-    axes[0, 0].set_ylabel("AUROC, f = 0 vs f" if nrow == 1 else "(a) undertrained\nAUROC, f = 0 vs f")
+    axes[0, 0].set_ylabel("AUROC, $f=0$ vs $f$" if nrow == 1 else "(a) undertrained\nAUROC, $f=0$ vs $f$")
     if nrow == 2:
-        axes[1, 0].set_ylabel("(b) 20 epochs, well fit\nAUROC, f = 0 vs f")
-    axes[-1, len(MODELS) // 2].set_xlabel("times each trained pair is seen (f)")
-    fig.text(0.5, 0.965 if nrow == 2 else 0.93, "numbers along the top: the MAP's accuracy on the trained pairs at that f",
+        axes[1, 0].set_ylabel("(b) 20 epochs, well fit\nAUROC, $f=0$ vs $f$")
+    axes[-1, len(MODELS) // 2].set_xlabel("times each trained fact is seen ($f$)")
+    fig.text(0.5, 0.965 if nrow == 2 else 0.93, "numbers along the top: the MAP's accuracy on the trained facts at that $f$",
              ha="center", fontsize=6.5, color="#666666")
     h, lab = axes[0, 0].get_legend_handles_labels()
     fig.legend(h, lab, loc="lower center", ncol=3, frameon=False, fontsize=7, bbox_to_anchor=(0.5, 0.0))
@@ -125,6 +129,9 @@ def main():
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight")
     fig.savefig(Path(args.out).with_suffix(".png"), dpi=200, bbox_inches="tight")
+    if args.pgf:
+        Path(args.pgf).parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(args.pgf, backend="pgf")  # no tight crop: tight_layout keeps everything inside
 
 
 if __name__ == "__main__":

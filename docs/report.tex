@@ -398,6 +398,32 @@ on a budget does better with size: at 1.7B and on both Qwen models a
 sketch of $K=16$ (2--6 fine-tunes) already beats every ensemble (0.75--0.76
 against 0.71--0.73).
 
+Splitting the trained facts by how often they were seen shows where the
+posterior's lead comes from (Figure~\ref{fig:exposure}). Facts seen once are mostly not
+yet learned (the MAP answers 35--56\% of them correctly); against these,
+the posterior separates never-trained facts with a raw AUROC of
+0.89--0.92, the ensemble 0.74--0.82 and the MAP's confidence 0.50--0.60.
+From two exposures the model answers most trained questions correctly
+(87--98\%) and its confidence alone reaches 0.80--0.93; from four, every
+method reaches 0.94--1.00, the MAP's confidence slightly ahead. The
+posterior's advantage is therefore in facts the model has seen but not
+yet learned: the softmax cannot tell those from never-seen facts, while
+the posterior can, consistent with training having already constrained their
+directions in parameter space.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_exposure.pdf}
+\caption{TOFU, unseen facts by exposure: raw AUROC of never-trained facts ($f=0$) against trained facts seen $f$ times, at each
+model's undertrained epoch (as in Fig.~\ref{fig:tofu}b): the posterior, an 8-member
+ensemble and the MAP's confidence. Raw AUROC rather than within entropy:
+from $f=4$ the trained facts are memorised and near-certain, so only one
+or two of the five entropy bins hold both classes. Numbers along the top:
+the MAP's accuracy on the trained facts at that $f$. Lines are means over
+the three replications, bands their range.}
+\label{fig:exposure}
+\end{figure}
+
 The wrong-answer task in this regime is a negative result: the
 posterior's within-entropy AUROC is 0.55--0.60 and the ensemble's
 0.52--0.62, against 0.72--0.74 for the MAP's own confidence.

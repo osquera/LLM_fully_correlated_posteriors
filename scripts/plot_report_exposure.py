@@ -100,7 +100,7 @@ def main():
                 acc = np.mean([r[1] for r in res], 0)
                 for x, a in zip(FS, acc):
                     ax.text(x, 1.01, f"{a:.2f}", transform=ax.get_xaxis_transform(), ha="center", va="bottom",
-                            fontsize=6, color="#666666", clip_on=False)
+                            fontsize=6 if args.width > 7 else 5, color="#666666", clip_on=False)
                 print(name, row, len(res), {m: np.round(np.mean([r[0][m] for r in res], 0), 3).tolist()
                                             for m in ("post", "ens", "map")}, "acc", np.round(acc, 2).tolist())
             if len(res) < 3:

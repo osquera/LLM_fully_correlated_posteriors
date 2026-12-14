@@ -2088,7 +2088,8 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   method 0.94-1.00 from f = 4 (MAP slightly ahead). MAP accuracy 0.35-0.56 /
   0.87-0.98 / 0.99-1.00. Pair-weighted within-entropy per f checked: still
   unusable from f = 4 (1-2 of 5 bins mixed), so the figure stays raw. Now
-  Fig. fig:exposure in report.tex and draft_results/results.tex (PGF).
+  Fig. fig:exposure, with the 20-epoch row, in the appendix of report.tex
+  (app:exposure) and draft_results/appendix_exposure.tex (PGF).
 
 ---
 

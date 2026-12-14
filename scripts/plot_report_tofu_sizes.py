@@ -147,10 +147,10 @@ def main():
         plt.rcParams.update({"pgf.texsystem": "pdflatex", "pgf.rcfonts": False, "font.family": "serif"})
     # margins in inches (text sizes are fixed in points, so they must not scale with the width)
     W = args.width
-    H = 1.45 * nrow * W / 8.8 + 1.15
+    H = 1.45 * nrow * W / 8.8 + 1.3
     fig = plt.figure(figsize=(W, H))
     gs = fig.add_gridspec(nrow + 1, ncol, height_ratios=[1, 0.1] + [1] * (nrow - 1), hspace=0.3, wspace=0.12,
-                          left=0.62 / W, right=1 - 0.04 / W, top=1 - 0.36 / H, bottom=0.72 / H)
+                          left=0.62 / W, right=1 - 0.04 / W, top=1 - 0.36 / H, bottom=0.88 / H)
     axes = np.empty((nrow, ncol), dtype=object)
     for i, gr in enumerate([0] + list(range(2, nrow + 1))):
         for j in range(ncol):
@@ -311,8 +311,13 @@ def main():
     # rows (b) and (c) share the compute axis: one label, under the middle panel of the last row
     axes[-1, len(MODELS) // 2].set_xlabel("compute (LoRA fine-tunes), rows (b) and (c)" if nrow == 3
                                           else "compute (LoRA fine-tunes)")
-    h, lab = axes[1, 0].get_legend_handles_labels()
-    fig.legend(h, lab, loc="lower center", ncol=4, frameon=False, fontsize=7, bbox_to_anchor=(0.5, 0.0))
+    # one shared legend below the figure: row (a)'s lines first, then rows (b)-(c)
+    ha, la = axes[0, 0].get_legend_handles_labels()
+    hb, lb = axes[1, 0].get_legend_handles_labels()
+    la = [f"(a) {t}" for t in la]
+    lb = [f"(b, c) {t}" for t in lb]
+    fig.legend(ha + hb, la + lb, loc="lower center", ncol=4, frameon=False, fontsize=7,
+               bbox_to_anchor=(0.5, 0.0), columnspacing=1.2, handlelength=1.8)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight")
     fig.savefig(Path(args.out).with_suffix(".png"), dpi=200, bbox_inches="tight")

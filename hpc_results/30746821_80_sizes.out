@@ -1,0 +1,519 @@
+Sat Dec 12 17:03:42 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 620.70.10              KMD Version: 620.70.10     CUDA UMD Version: 13.5     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA H100 PCIe               On  |   00000000:A1:00.0 Off |                    0 |
+| N/A   28C    P0             46W /  350W |       0MiB /  81559MiB |      0%   E. Process |
+|                                         |                        |             Disabled |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+3.12.11 2.11.0+cu128 NVIDIA H100 PCIe sm_90 arch list: ['sm_75', 'sm_80', 'sm_86', 'sm_90', 'sm_100', 'sm_120']
+LOSS_ON=all  adapter=checkpoints/smollm2_lora  token: 8 samples x 500 sweeps -> samples/posterior_token.pt
+=== Qwen/Qwen2.5-0.5B, replication 3, 20 epochs, 8 members ===
+trainable params: 3,858,432 || all params: 497,891,200 || trainable%: 0.7750
+loss on all: 159458 target tokens of 159458
+epoch 0: train loss = 1.4219
+epoch 1: train loss = 0.7547
+epoch 2: train loss = 0.5137
+epoch 3: train loss = 0.4029
+epoch 4: train loss = 0.3432
+epoch 5: train loss = 0.2963
+epoch 6: train loss = 0.2625
+epoch 7: train loss = 0.2618
+epoch 8: train loss = 0.2591
+epoch 9: train loss = 0.2453
+epoch 10: train loss = 0.2343
+epoch 11: train loss = 0.2300
+epoch 12: train loss = 0.2339
+epoch 13: train loss = 0.2470
+epoch 14: train loss = 0.2769
+epoch 15: train loss = 0.2527
+epoch 16: train loss = 0.2165
+epoch 17: train loss = 0.1954
+epoch 18: train loss = 0.1797
+epoch 19: train loss = 0.1753
+trained in 664s
+saved theta_map to checkpoints/tofuh_qw25_3_ep20_lora
+trainable params: 3,858,432 || all params: 497,891,200 || trainable%: 0.7750
+loss on all: 159458 target tokens of 159458
+epoch 0: train loss = 1.4230
+epoch 1: train loss = 0.7590
+epoch 2: train loss = 0.5174
+epoch 3: train loss = 0.4026
+epoch 4: train loss = 0.3350
+epoch 5: train loss = 0.2851
+epoch 6: train loss = 0.2669
+epoch 7: train loss = 0.2580
+epoch 8: train loss = 0.2404
+epoch 9: train loss = 0.2433
+epoch 10: train loss = 0.2511
+epoch 11: train loss = 0.2554
+epoch 12: train loss = 0.2425
+epoch 13: train loss = 0.2210
+epoch 14: train loss = 0.2147
+epoch 15: train loss = 0.2284
+epoch 16: train loss = 0.2740
+epoch 17: train loss = 0.2531
+epoch 18: train loss = 0.2145
+epoch 19: train loss = 0.1976
+trained in 665s
+saved theta_map to checkpoints/tofuh_qw25_3_ep20_lora_timing
+trainable params: 3,858,432 || all params: 497,891,200 || trainable%: 0.7750
+loss on all: 159458 target tokens of 159458
+epoch 0: train loss = 1.4140
+epoch 1: train loss = 0.7480
+epoch 2: train loss = 0.5141
+epoch 3: train loss = 0.4016
+epoch 4: train loss = 0.3324
+epoch 5: train loss = 0.2921
+epoch 6: train loss = 0.2724
+epoch 7: train loss = 0.2572
+epoch 8: train loss = 0.2437
+epoch 9: train loss = 0.2370
+epoch 10: train loss = 0.2346
+epoch 11: train loss = 0.2295
+epoch 12: train loss = 0.2633
+epoch 13: train loss = 0.2626
+epoch 14: train loss = 0.2488
+epoch 15: train loss = 0.2250
+epoch 16: train loss = 0.2099
+epoch 17: train loss = 0.1951
+epoch 18: train loss = 0.1956
+epoch 19: train loss = 0.2174
+trained in 662s
+saved theta_map to checkpoints/tofuh_qw25_3_ep20_lora_ens1
+trainable params: 3,858,432 || all params: 497,891,200 || trainable%: 0.7750
+loss on all: 159458 target tokens of 159458
+epoch 0: train loss = 1.4192
+epoch 1: train loss = 0.7501
+epoch 2: train loss = 0.5097
+epoch 3: train loss = 0.4006
+epoch 4: train loss = 0.3430
+epoch 5: train loss = 0.3043
+epoch 6: train loss = 0.2718
+epoch 7: train loss = 0.2512
+epoch 8: train loss = 0.2469
+epoch 9: train loss = 0.2512
+epoch 10: train loss = 0.2589
+epoch 11: train loss = 0.2456
+epoch 12: train loss = 0.2258
+epoch 13: train loss = 0.2186
+epoch 14: train loss = 0.2239
+epoch 15: train loss = 0.2263
+epoch 16: train loss = 0.2500
+epoch 17: train loss = 0.2553
+epoch 18: train loss = 0.2296
+epoch 19: train loss = 0.2068
+trained in 660s
+saved theta_map to checkpoints/tofuh_qw25_3_ep20_lora_ens2
+trainable params: 3,858,432 || all params: 497,891,200 || trainable%: 0.7750
+loss on all: 159458 target tokens of 159458
+epoch 0: train loss = 1.4272
+epoch 1: train loss = 0.7505
+epoch 2: train loss = 0.5118
+epoch 3: train loss = 0.3976
+epoch 4: train loss = 0.3442
+epoch 5: train loss = 0.5950
+epoch 6: train loss = 0.5181
+epoch 7: train loss = 0.2618
+epoch 8: train loss = 0.2054
+epoch 9: train loss = 0.1875
+epoch 10: train loss = 0.1813
+epoch 11: train loss = 0.1893
+epoch 12: train loss = 0.2336
+epoch 13: train loss = 0.3040
+epoch 14: train loss = 0.2846
+epoch 15: train loss = 0.2233
+epoch 16: train loss = 0.2045
+epoch 17: train loss = 0.1914
+epoch 18: train loss = 0.1927
+epoch 19: train loss = 0.2012
+trained in 662s
+saved theta_map to checkpoints/tofuh_qw25_3_ep20_lora_ens3
+trainable params: 3,858,432 || all params: 497,891,200 || trainable%: 0.7750
+loss on all: 159458 target tokens of 159458
+epoch 0: train loss = 1.4187
+epoch 1: train loss = 0.7512
+epoch 2: train loss = 0.5207
+epoch 3: train loss = 0.4086
+epoch 4: train loss = 0.3278
+epoch 5: train loss = 0.2829
+epoch 6: train loss = 0.2611
+epoch 7: train loss = 0.2528
+epoch 8: train loss = 0.2677
+epoch 9: train loss = 0.2579
+epoch 10: train loss = 0.2549
+epoch 11: train loss = 0.2425
+epoch 12: train loss = 0.2259
+epoch 13: train loss = 0.2157
+epoch 14: train loss = 0.2055
+epoch 15: train loss = 0.2150
+epoch 16: train loss = 0.2384
+epoch 17: train loss = 0.2802
+epoch 18: train loss = 0.2810
+epoch 19: train loss = 0.2307
+trained in 661s
+saved theta_map to checkpoints/tofuh_qw25_3_ep20_lora_ens4
+trainable params: 3,858,432 || all params: 497,891,200 || trainable%: 0.7750
+loss on all: 159458 target tokens of 159458
+epoch 0: train loss = 1.4145
+epoch 1: train loss = 0.7444
+epoch 2: train loss = 0.5128
+epoch 3: train loss = 0.3920
+epoch 4: train loss = 0.3295
+epoch 5: train loss = 0.3010
+epoch 6: train loss = 0.2653
+epoch 7: train loss = 0.2596
+epoch 8: train loss = 0.2468
+epoch 9: train loss = 0.7585
+epoch 10: train loss = 0.2848
+epoch 11: train loss = 0.2021
+epoch 12: train loss = 0.1797
+epoch 13: train loss = 0.1702
+epoch 14: train loss = 0.1674
+epoch 15: train loss = 0.1720
+epoch 16: train loss = 0.2043
+epoch 17: train loss = 0.3303
+epoch 18: train loss = 0.3266
+epoch 19: train loss = 0.2354
+trained in 662s
+saved theta_map to checkpoints/tofuh_qw25_3_ep20_lora_ens5
+trainable params: 3,858,432 || all params: 497,891,200 || trainable%: 0.7750
+loss on all: 159458 target tokens of 159458
+epoch 0: train loss = 1.4222
+epoch 1: train loss = 0.7517
+epoch 2: train loss = 0.5112
+epoch 3: train loss = 0.4011
+epoch 4: train loss = 0.3367
+epoch 5: train loss = 0.2915
+epoch 6: train loss = 0.2621
+epoch 7: train loss = 0.2542
+epoch 8: train loss = 2.4317
+epoch 9: train loss = 0.6866
+epoch 10: train loss = 0.3166
+epoch 11: train loss = 0.2207
+epoch 12: train loss = 0.1939
+epoch 13: train loss = 0.2521
+epoch 14: train loss = 0.3674
+epoch 15: train loss = 0.2286
+epoch 16: train loss = 0.1878
+epoch 17: train loss = 0.1740
+epoch 18: train loss = 0.1688
+epoch 19: train loss = 0.1679
+trained in 662s
+saved theta_map to checkpoints/tofuh_qw25_3_ep20_lora_ens6
+trainable params: 3,858,432 || all params: 497,891,200 || trainable%: 0.7750
+loss on all: 159458 target tokens of 159458
+epoch 0: train loss = 1.4247
+epoch 1: train loss = 0.8283
+epoch 2: train loss = 0.5978
+epoch 3: train loss = 0.3803
+epoch 4: train loss = 0.3023
+epoch 5: train loss = 0.2724
+epoch 6: train loss = 0.2552
+epoch 7: train loss = 0.2565
+epoch 8: train loss = 0.2574
+epoch 9: train loss = 0.2555
+epoch 10: train loss = 0.2444
+epoch 11: train loss = 0.2270
+epoch 12: train loss = 0.2069
+epoch 13: train loss = 0.1932
+epoch 14: train loss = 0.1997
+epoch 15: train loss = 0.2332
+epoch 16: train loss = 0.3012
+epoch 17: train loss = 0.2945
+epoch 18: train loss = 0.2267
+epoch 19: train loss = 0.1916
+trained in 661s
+saved theta_map to checkpoints/tofuh_qw25_3_ep20_lora_ens7
+trainable params: 3,858,432 || all params: 497,891,200 || trainable%: 0.7750
+loss on all: 159458 target tokens of 159458
+epoch 0: train loss = 1.4155
+epoch 1: train loss = 0.7538
+epoch 2: train loss = 0.5050
+epoch 3: train loss = 0.3883
+epoch 4: train loss = 0.3314
+epoch 5: train loss = 0.3006
+epoch 6: train loss = 0.2747
+epoch 7: train loss = 0.2481
+epoch 8: train loss = 0.2377
+epoch 9: train loss = 0.2356
+epoch 10: train loss = 0.2346
+epoch 11: train loss = 4.4873
+epoch 12: train loss = 4.4175
+epoch 13: train loss = 2.5433
+epoch 14: train loss = 1.4417
+epoch 15: train loss = 0.9077
+epoch 16: train loss = 0.6210
+epoch 17: train loss = 0.4527
+epoch 18: train loss = 0.3530
+epoch 19: train loss = 0.2935
+trained in 661s
+saved theta_map to checkpoints/tofuh_qw25_3_ep20_lora_ens8
+ParamSpace(P=3,858,432, tensors=240, dtype=torch.float32)
+loss on all: 156458 target tokens
+188 batches, 235896 J^L rows (mode=token)
+WARNING: max kernel residual 2.396e-01 is far above tol=0.0. Lemma 4.3 does not hold at this residual -- raise --n-iterations.
+projected 8 vectors in 4723.2s, kernel_dim = 3830111.3 / P = 3858432, max residual = 2.40e-01
+  precompute 3459.3s, J J^T columns formed 55296 for rank 48248
+alpha[measured   ] = 1.9265e+06   => ||delta|| ~ 1.41
+alpha[closed_form] = 4.1481e+00   => ||delta|| ~ 960.9
+  measured: tol = 0.001825 nats (0.01 x MAP mean NLL 0.1825); radii min/median/max = 1.41 / 1.41 / 1.946
+
+mean sample norm per method:
+  projected_measured                 1.41
+  isotropic_measured                1.415
+  projected_closed_form             960.7
+  isotropic_closed_form             964.4
+
+saved 4 methods x 8 samples to samples/posterior_tofuh_qw25_3_ep20_eval.pt
+theta_map from checkpoints/tofuh_qw25_3_ep20_lora: ParamSpace(P=3,858,432, tensors=240, dtype=torch.float32)
+  lora_ensemble        8 samples, mean ||delta|| = 119.6
+saved samples/baselines_tofuh_qw25_3_ep20_eval.pt
+2550 probes; methods ['map', 'token/projected_measured', 'token/isotropic_measured', 'baseline/lora_ensemble', 'baseline/lora_ensemble[2:0]', 'baseline/lora_ensemble[2:1]', 'baseline/lora_ensemble[2:2]', 'baseline/lora_ensemble[2:3]', 'baseline/lora_ensemble[4:0]', 'baseline/lora_ensemble[4:1]']
+  scored map
+  scored token/projected_measured
+  scored token/isotropic_measured
+  scored baseline/lora_ensemble
+  scored baseline/lora_ensemble[2:0]
+  scored baseline/lora_ensemble[2:1]
+  scored baseline/lora_ensemble[2:2]
+  scored baseline/lora_ensemble[2:3]
+  scored baseline/lora_ensemble[4:0]
+  scored baseline/lora_ensemble[4:1]
+
+per training frequency: MAP exact-match accuracy and mean scores
+    f    n    acc            MAP entropy             MAP 1-conf token/projected_measur token/isotropic_measur baseline/lora_ensemble baseline/lora_ensemble baseline/lora_ensemble baseline/lora_ensemble baseline/lora_ensemble baseline/lora_ensemble baseline/lora_ensemble        Mahalanobis L12               k-NN L12        Mahalanobis L24               k-NN L24
+    0 1250  0.053                 0.8744                 0.2015               0.001401               0.001986                 0.5836                 0.2119                 0.2116                 0.2164                 0.3711                 0.3706                 0.5108                    629                 0.2226                   1036                  0.485
+    1  600  1.000                 0.1004                0.01909              4.218e-05              0.0001761                0.09999                0.04205                0.03946                0.02638                0.05955                0.07177                0.07599                  648.1                 0.2266                   1048                 0.4942
+    2  400  1.000                0.05938                0.01074              2.302e-05              0.0001121                0.05446                0.02609                0.02296                0.01233                0.02711                0.04363                0.03577                    650                 0.2061                   1027                 0.4762
+    4  200  1.000                0.04135               0.006718              1.717e-05              7.274e-05                0.02854                0.01355                0.01319               0.007124                0.01179                0.02406                0.01699                  638.2                 0.1891                  997.4                 0.4384
+    8  100  1.000                 0.0209                0.00319              8.445e-06              3.838e-05                0.01678               0.007506               0.008273               0.004002               0.006442                0.01433               0.009661                  622.9                 0.1709                    962                 0.4181
+
+unseen: 1250 positive / 1300 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.997 / 0.425
+  MAP 1-conf                               0.997 / 0.520
+  token/projected_measured MI              0.999 / 0.703
+  token/isotropic_measured MI              0.995 / 0.414
+  baseline/lora_ensemble MI                1.000 / 0.998
+  baseline/lora_ensemble[2:0] MI           0.992 / 0.974
+  baseline/lora_ensemble[2:1] MI           0.994 / 0.781
+  baseline/lora_ensemble[2:2] MI           0.998 / 0.964
+  baseline/lora_ensemble[2:3] MI           0.999 / 0.985
+  baseline/lora_ensemble[4:0] MI           0.996 / 0.982
+  baseline/lora_ensemble[4:1] MI           1.000 / 0.999
+  Mahalanobis L12                          0.444 / 0.167
+  k-NN L12                                 0.579 / 0.147
+  Mahalanobis L24                          0.541 / 0.247
+  k-NN L24                                 0.565 / 0.114
+
+rare: 1850 positive / 100 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              0.988 / 0.927
+  MAP 1-conf                               0.984 / 0.914
+  token/projected_measured MI              0.979 / 0.878
+  token/isotropic_measured MI              0.972 / 0.849
+  baseline/lora_ensemble MI                0.999 / 0.993
+  baseline/lora_ensemble[2:0] MI           0.984 / 0.934
+  baseline/lora_ensemble[2:1] MI           0.981 / 0.927
+  baseline/lora_ensemble[2:2] MI           0.984 / 0.945
+  baseline/lora_ensemble[2:3] MI           0.997 / 0.990
+  baseline/lora_ensemble[4:0] MI           0.992 / 0.965
+  baseline/lora_ensemble[4:1] MI           0.998 / 0.993
+  Mahalanobis L12                          0.548 / 0.551
+  k-NN L12                                 0.820 / 0.792
+  Mahalanobis L24                          0.841 / 0.864
+  k-NN L24                                 0.911 / 0.906
+
+wrong: 0 positive / 1300 negative; AUROC raw / within entropy quintiles
+  MAP entropy                              nan / 0.000
+  MAP 1-conf                               nan / 0.000
+  token/projected_measured MI              nan / 0.000
+  token/isotropic_measured MI              nan / 0.000
+  baseline/lora_ensemble MI                nan / 0.000
+  baseline/lora_ensemble[2:0] MI           nan / 0.000
+  baseline/lora_ensemble[2:1] MI           nan / 0.000
+  baseline/lora_ensemble[2:2] MI           nan / 0.000
+  baseline/lora_ensemble[2:3] MI           nan / 0.000
+  baseline/lora_ensemble[4:0] MI           nan / 0.000
+  baseline/lora_ensemble[4:1] MI           nan / 0.000
+  Mahalanobis L12                          nan / 0.000
+  k-NN L12                                 nan / 0.000
+  Mahalanobis L24                          nan / 0.000
+  k-NN L24                                 nan / 0.000
+
+Spearman(score, rarity):
+  MAP entropy                              +0.834
+  MAP 1-conf                               +0.831
+  token/projected_measured MI              +0.835
+  token/isotropic_measured MI              +0.824
+  baseline/lora_ensemble MI                +0.868
+  baseline/lora_ensemble[2:0] MI           +0.823
+  baseline/lora_ensemble[2:1] MI           +0.831
+  baseline/lora_ensemble[2:2] MI           +0.835
+  baseline/lora_ensemble[2:3] MI           +0.872
+  baseline/lora_ensemble[4:0] MI           +0.842
+  baseline/lora_ensemble[4:1] MI           +0.872
+  Mahalanobis L12                          -0.062
+  k-NN L12                                 +0.224
+  Mahalanobis L24                          +0.145
+  k-NN L24                                 +0.207
+
+held-out logistic AUROC, softmax (entropy + 1-conf) -> + log MI:
+  unseen: softmax 0.997
+    token/projected_measured MI              0.998
+    token/isotropic_measured MI              0.997
+    baseline/lora_ensemble MI                1.000
+    baseline/lora_ensemble[2:0] MI           0.998
+    baseline/lora_ensemble[2:1] MI           0.998
+    baseline/lora_ensemble[2:2] MI           0.999
+    baseline/lora_ensemble[2:3] MI           1.000
+    baseline/lora_ensemble[4:0] MI           0.999
+    baseline/lora_ensemble[4:1] MI           1.000
+  rare: softmax 0.986
+    token/projected_measured MI              0.980
+    token/isotropic_measured MI              0.973
+    baseline/lora_ensemble MI                0.999
+    baseline/lora_ensemble[2:0] MI           0.988
+    baseline/lora_ensemble[2:1] MI           0.986
+    baseline/lora_ensemble[2:2] MI           0.986
+    baseline/lora_ensemble[2:3] MI           0.998
+    baseline/lora_ensemble[4:0] MI           0.994
+    baseline/lora_ensemble[4:1] MI           0.998
+  wrong: softmax nan
+    token/projected_measured MI              nan
+    token/isotropic_measured MI              nan
+    baseline/lora_ensemble MI                nan
+    baseline/lora_ensemble[2:0] MI           nan
+    baseline/lora_ensemble[2:1] MI           nan
+    baseline/lora_ensemble[2:2] MI           nan
+    baseline/lora_ensemble[2:3] MI           nan
+    baseline/lora_ensemble[4:0] MI           nan
+    baseline/lora_ensemble[4:1] MI           nan
+
+equal inference cost: K-sample groups, mean ± std over disjoint groups (within entropy quintiles; logistic softmax + MI)
+  baseline/lora_ensemble K=2 (4 groups)
+    unseen  within 0.926 ± 0.097   logistic 0.999 ± 0.001
+    rare    within 0.949 ± 0.028   logistic 0.989 ± 0.006
+    wrong   within 0.000 ± 0.000   logistic nan ± nan
+  baseline/lora_ensemble K=4 (2 groups)
+    unseen  within 0.991 ± 0.012   logistic 0.999 ± 0.001
+    rare    within 0.979 ± 0.020   logistic 0.996 ± 0.003
+    wrong   within 0.000 ± 0.000   logistic nan ± nan
+
+fit cost on the corpus (MAP mean NLL 0.1825, tol 0.0018246912956237794):
+  method                                      norm  mean dNLL    worst over tol
+  token/projected_measured                    1.41     0.0000   0.0018    0.000
+  token/isotropic_measured                    1.42     0.0001   0.0207    0.137
+  baseline/lora_ensemble                       120     0.0202   0.6173    0.967
+  baseline/lora_ensemble[2:0]                  118     0.0253   0.6157    0.971
+  baseline/lora_ensemble[2:1]                  118     0.0215   0.5679    0.975
+  baseline/lora_ensemble[2:2]                  119     0.0046   0.6046    0.956
+  baseline/lora_ensemble[2:3]                  123     0.0294   0.6173    0.965
+  baseline/lora_ensemble[4:0]                  118     0.0234   0.6157    0.973
+  baseline/lora_ensemble[4:1]                  121     0.0170   0.6173    0.960
+wrote figures/tofuh_qw25_3_ep20_eval.json
+
+------------------------------------------------------------
+Sender: LSF System <lsfadmin@hpc.dtu.dk>
+Subject: Job 30746821[80]: <pb_sizes[26-27,55-60,62-69,71-78,80-114,116-123,125-132,134-135]%2> in cluster <dcc> Done
+
+Job <pb_sizes[26-27,55-60,62-69,71-78,80-114,116-123,125-132,134-135]%2> was submitted from host <gbarlogin1> by user <s214611> in cluster <dcc> at Sat Dec 12 16:35:12 2026
+Job was executed on host(s) <4*n-62-12-89>, in queue <gpuh100>, as user <s214611> in cluster <dcc> at Sat Dec 12 17:03:40 2026
+</zhome/a6/3/168212> was used as the home directory.
+</zhome/a6/3/168212/LLM_fully_correlated_posteriors> was used as the working directory.
+Started at Sat Dec 12 17:03:40 2026
+Terminated at Sat Dec 12 20:51:07 2026
+Results reported at Sat Dec 12 20:51:07 2026
+
+Your job looked like:
+
+------------------------------------------------------------
+# LSBATCH: User input
+#!/bin/sh
+# E55: report Figure 1 at SmolLM2-360M, SmolLM2-1.7B and Qwen2.5-0.5B
+# (135M: E44, E45, E52-E54). TOFU, replications 1-3, each model at its
+# undertrained epoch E0 (largest with trained accuracy <= 0.85: 1.7B and
+# Qwen2.5 = 2 (E48, E50); 360M from 55a).
+#   (a) epoch sweep: at 1, 2, 3, 5, 8, 12, 20 epochs (E0 among them) the MAP, a
+#       timing fine-tune, 8 members and the posterior at 5 sweeps (sketch
+#       192 adaptive, no dedupe), exactly as E45 / E54 at 135M.
+#       -> figures/<pref>_ep<E>_eval.json
+#   (b) at E0: 16 members (2/4/8/16 groups) and the full posterior
+#       (360M only; 1.7B / Qwen2.5 have them: tofuh1p7_eval<s>,
+#       tofuh_qw25_eval<s>) -> figures/<pref0>_eval<s>.json; and the budget
+#       curve as E52 / E53: dedupe, fixed sketch K = 16 / 64 / 128 / 256 /
+#       512 with stored bases, alpha on 16 batches
+#       -> figures/budget_<pref>_k<K>.json, cost unit a timing fine-tune on
+#       the same node.
+#   135M (block 4) only gets the 1- and 2-epoch points; the rest exists
+#       (E44, E45, E52-E54), so every model has the same epoch grid.
+# Qwen3-0.6B (block 5, elements 109-135, added 2026-12-08; E0 = 2 from E50:
+#   trained accuracy 0.68-0.71 at 2 epochs, 0.86 at 3; its E0 eval exists):
+#   bsub -J "pb_sizes[109-135]%2" -W 8:00 < scripts/hpc/55_tofu_sizes.lsf
+# Elements: i = 1..135; model = (i-1)/27 (360M, 1.7B, Qwen2.5, 135M, Qwen3),
+# replication = (i-1)%27/9 + 1, slot = (i-1)%9: E0, 1, 2, 3, 5, 8, 12, 20,
+# budget. Slots already done, or equal to E0, exit at once. At 1 epoch the
+# models have learned little (trained accuracy ~0.4 at 1.7B): the far edge
+# of the undertrained regime.
+# Models must be in the HF cache (all three were used before).
+# Disk: /work3 is nearly full, so at most 8 elements run at once (%8) and
+# ensemble members are deleted once their eval JSON exists (~1-2 GB of
+# samples per running element, ~3 GB of checkpoints kept in total).
+# Longest elements (1.7B, 20 epochs; 1.7B budget): ~10-12 h; ~70 of the
+# 108 elements do real work.
+#   j=$(bsub < scripts/hpc/55a_tofu_360m_epoch.lsf | grep -o '[0-9]\+' | head -1)
+#   bsub -w "done($j)" < scripts/hpc/55_tofu_sizes.lsf
+#BSUB -J "pb_sizes[1-108]%8"
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=48GB]"
+#BSUB -W 24:00
+#BSUB -o logs/%J_%I_sizes.out
+#BSUB -e logs/%J_%I_sizes.err
+
+. scripts/hpc/env.sh
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+FRAC=${FRAC:-0.8}
+i=$LSB_JOBINDEX
+mi=$(( (i - 1) / 27 ))
+
+(... more ...)
+------------------------------------------------------------
+
+Successfully completed.
+
+Resource usage summary:
+
+    CPU time :                                   16500.00 sec.
+    Max Memory :                                 2365 MB
+    Average Memory :                             2136.90 MB
+    Total Requested Memory :                     196608.00 MB
+    Delta Memory :                               194243.00 MB
+    Max Swap :                                   -
+    Max Processes :                              5
+    Max Threads :                                19
+    Run time :                                   13647 sec.
+    Turnaround time :                            15355 sec.
+
+The output (if any) is above this job summary.
+
+
+
+PS:
+
+Read file <logs/30746821_80_sizes.err> for stderr output of this job.
+

@@ -2247,6 +2247,35 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
   in SmolLM2 the ensemble draws level from 5-8 epochs and is ahead at 20 in
   some replications. At 20 epochs the full posterior costs 8-9 fine-tunes
   for Qwen against 6-7.5 for SmolLM2.
+  2026-12-14: 30746821 ran 28 elements before /zhome filled (Sun 13th
+  21:05; queues closed). Two failed: 131 and 132 (Qwen3 replication 3, 5
+  and 8 epochs) died silently a minute into their first fine-tune at 20:38
+  (no traceback; the job's working directory is on /zhome), so no run.json
+  and nothing to clean; resubmit when the queues reopen. 135 (Qwen3
+  replication 3 budget) still pending. 58 was a no-op killed by our bkill.
+  CORRECTION to the 2026-12-12 "new" note: with replication 3 the Qwen
+  family does not keep its lead once fit. Qwen2.5 replication 3 at 20
+  epochs: posterior 0.703, ensemble 0.998 (means over 3: 0.894 / 0.935);
+  Qwen3 at 20 epochs 0.982 / 0.950, 0.956 / 0.985, 0.969 / 0.855 (means
+  0.969 / 0.930). Well fit there is no consistent winner in either family,
+  and the posterior's spread across replications is large (0.70-1.00):
+  the robust result is the undertrained one only.
+  Qwen2.5 replication 3: 5 0.919 / 0.834 / 0.731, 8 0.952 / 0.857 / 0.808,
+  20 0.703 / 0.998 / 0.520; budget (timing 67 s) K = 16 / 64 / 128 / 256 /
+  512 at 1.7 / 10.1 / 16.3 / 26.8 / 46.4 fine-tunes give 0.719 / 0.751 /
+  0.785 / 0.839 / 0.869 (full 0.933 at ~111). Qwen2.5 complete.
+  Qwen3 replication 2: 1 0.850 / 0.507 / 0.576, 2 (E0) 0.892 / 0.711 /
+  0.702, 3 0.943 / 0.771 / 0.732, 5 0.964 / 0.839 / 0.734, 8 0.965 / 0.895
+  / 0.767, 20 0.956 / 0.985 / 0.724. Replication 3: 1 0.819 / 0.489 /
+  0.593, 20 0.969 / 0.855 / 0.818. Budget r1: K = 16 / 64 / 128 / 256 /
+  512 at 1.6 / 9.4 / 15.3 / 25.2 / 43.4 fine-tunes give 0.745 / 0.777 /
+  0.807 / 0.854 / 0.879; r2 at 1.8 / 9.9 / 16.3 / 26.4 / 45.8 give 0.733 /
+  0.768 / 0.804 / 0.851 / 0.875 (ensemble ceiling 0.71, passed at K = 16).
+  135M at 1 / 2 epochs (posterior / ensemble 8 / MAP 1-conf): r1 0.869 /
+  0.487 / 0.523, 0.909 / 0.671 / 0.587; r2 0.885 / 0.500 / 0.547, 0.890 /
+  0.669 / 0.618; r3 0.806 / 0.471 / 0.509, 0.894 / 0.640 / 0.580. 135M
+  complete. Undertrained (1-3 epochs) the posterior leads in every one of
+  the 5 models x 3 replications x epochs measured so far.
   TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with

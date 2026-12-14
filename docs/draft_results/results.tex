@@ -6,41 +6,42 @@
 \subsection*{Results}
 
 \Cref{fig:tofu} summarises the main experiment for all five models.
-\emph{These results are preliminary}: SmolLM2-360M has one replication so
-far, and the epoch sweeps of the two Qwen models are still running.
+\emph{These results are preliminary}: two Qwen3-0.6B runs are still in
+progress.
 
 \paragraph{Unseen facts in undertrained models.}
 At the undertrained point the posterior separates never-trained from
-trained questions with a within-entropy AUROC of 0.89--0.93 on every
-model (\cref{fig:tofu}b). The LoRA ensemble reaches 0.81 on the two smaller
-SmolLM2 models and 0.71 on the Qwen models and SmolLM2-1.7B, and the
-fine-tuned model's own confidence 0.66--0.69. More members do not close
-the gap: the ensemble's AUROC levels off after 4--8 members, and 48
-members on SmolLM2-135M, at the posterior's full cost, still reach only
-0.81.
+trained questions with a within-entropy AUROC of 0.90--0.93 on every
+model (\cref{fig:tofu}b). The LoRA ensemble reaches 0.82--0.83 on the two
+smaller SmolLM2 models and 0.71--0.73 on the Qwen models and
+SmolLM2-1.7B, and the fine-tuned model's own confidence 0.66--0.68. More
+members do not close the gap: the ensemble's AUROC levels off after 4--8
+members, and 48 members on SmolLM2-135M, at about the posterior's full
+cost, still reach only 0.82.
 
 \paragraph{Training length.}
 The posterior's lead depends on how far the model is from fitting its
 data (\cref{fig:tofu}a). It is largest after one epoch, where the
-8-member ensemble is below chance (0.41--0.44 on SmolLM2-360M and 1.7B)
-while the posterior still scores 0.70--0.84: the members have not yet
-diverged in a useful way. As training continues the ensemble improves
-quickly, and from about 8 epochs on the two are level. At 20 epochs the
-ensemble is slightly ahead, and the posterior varies more between
-replications (\cref{fig:tofu}c).
+8-member ensemble is at or below chance (0.43--0.51) while the posterior
+scores 0.73--0.85: the members have not yet diverged in a useful way. As
+training continues the ensemble catches up, and the posterior is ahead
+or level at every training length on every model. At 20 epochs both
+reach 0.94--1.00 (\cref{fig:tofu}c): once a model is well fit, its
+never-trained facts are easy to detect for either method.
 
 \paragraph{Cost.}
 At the undertrained point the full posterior costs 60--112 fine-tunes,
 since the fine-tunes are short and the per-batch Jacobian has high rank.
 The fixed-size sketch gives a cheaper posterior on a budget
-(\cref{fig:tofu}b, open squares). On SmolLM2-135M it passes the
-ensemble's ceiling from $K = 128$ (7 fine-tunes), and on SmolLM2-1.7B
-already at $K = 16$ (5 fine-tunes, 0.75 against 0.71); at $K = 512$
-(44 fine-tunes) it is within 0.03 of the full posterior. When the model
+(\cref{fig:tofu}b, open squares). On the Qwen models and SmolLM2-1.7B it
+passes the ensemble's ceiling already at the smallest sketch, $K = 16$
+(2--6 fine-tunes, 0.76 against 0.71--0.73); on the two smaller SmolLM2
+models from $K = 64$--$128$ (6--10 fine-tunes). At $K = 512$ (30--50
+fine-tunes) it is within 0.01--0.03 of the full posterior. When the model
 is well fit, a fine-tune takes about ten times longer while the
 posterior's own run time stays about the same, so the full posterior
-costs only 6--7 fine-tunes (\cref{fig:tofu}c), but by then the ensemble
-is as good or better.
+costs only 6--9 fine-tunes (\cref{fig:tofu}c); by then, however, the
+ensemble is about as good.
 
 \end{multicols}
 \begin{figure}[!htb]

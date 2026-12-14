@@ -21,6 +21,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+import within_auroc as wa
+
 POST = "token/projected_measured MI"
 ENS = "baseline/lora_ensemble MI"
 C = {"post": "#257de0", "ens": "#f47230", "map": "#8a8a8a"}
@@ -62,13 +64,15 @@ TASK = "unseen"  # set by --task
 MIN_POS = 30  # fewer positives (the wrong task once the model is fit): the AUROC is noise, skip
 
 
+WEIGHT = "pairs"  # within-entropy bins weighted by (positive, negative) pairs; see within_auroc.py
+
+
 def within(r, name, task=None):
-    task = task or TASK
-    return r["tasks"][task][name]["within_entropy"]
+    return wa.within(r, name, task or TASK, WEIGHT)
 
 
 def sub(r, k):
-    return r["subsets"]["baseline/lora_ensemble"][str(k)][TASK]["within_entropy"]["mean"]
+    return wa.subset_mean(r, k, TASK, weight=WEIGHT)
 
 
 def fname(pattern, **kw):
@@ -124,10 +128,12 @@ def main():
     ap.add_argument("--out", default=None)
     ap.add_argument("--task", default="unseen", choices=["unseen", "wrong"])
     ap.add_argument("--width", type=float, default=8.8, help="figure width in inches (6.69 = A4, 2 cm margins)")
+    ap.add_argument("--weight", default="pairs", choices=["pairs", "size"],
+                    help="within-entropy bin weights (size: the old, unstable once fit)")
     ap.add_argument("--pgf", default=None, help="also write a .pgf for \\input, in the document's own font")
     args = ap.parse_args()
-    global TASK
-    TASK = args.task
+    global TASK, WEIGHT
+    TASK, WEIGHT = args.task, args.weight
     args.out = args.out or ("docs/fig_tofu_sizes.pdf" if TASK == "unseen" else f"docs/fig_tofu_sizes_{TASK}.pdf")
     d = Path(args.dir)
     hf = {"SmolLM2-135M": "HuggingFaceTB/SmolLM2-135M", "SmolLM2-360M": "HuggingFaceTB/SmolLM2-360M",

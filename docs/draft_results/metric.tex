@@ -1,0 +1,84 @@
+% The evaluation metric: within-entropy AUROC with pair-weighted bins.
+% \input this inside the two-column body (Methods). The figure closes and
+% reopens multicols to span the page width.
+% Needs \usepackage{tikz} (for pgf) and Figures/fig_within.pgf.
+
+\paragraph{Within-entropy AUROC.}
+Both tasks are binary: in \emph{unseen} the positives are questions about
+never-trained facts and the negatives questions about trained ones; in
+\emph{wrong} the positives are trained questions the fine-tuned model
+answers incorrectly and the negatives those it answers correctly. A
+method gives each question a score $s$, and a good method gives positives
+the higher scores.
+
+The fine-tuned model's own predictive entropy $H_{\text{MAP}}$ (averaged
+over the answer tokens) already separates much of each task: the model is
+less sure about facts it never saw. A score that only re-measured this
+entropy would reach a high AUROC while adding nothing that one fine-tune
+does not already give. Our main metric therefore asks a narrower
+question: \emph{among questions the fine-tuned model is equally unsure
+about, does the score rank the positives above the negatives?} It is
+computed in three steps.
+
+\begin{enumerate}
+\item Pool the task's questions, both classes together, and cut them into
+  five equal-count bins $b = 1, \dots, 5$ (quintiles) of $H_{\text{MAP}}$.
+\item In bin $b$, let $\mathcal{I}^{+}_b$ be its $P_b$ positives and
+  $\mathcal{I}^{-}_b$ its $N_b$ negatives. The AUROC in the bin is the
+  share of its (positive, negative) pairs that the score orders correctly,
+  ties counting one half:
+  \begin{equation}
+  \begin{aligned}
+  \text{AUROC}_b = \frac{1}{P_b N_b}
+    \sum_{i \in \mathcal{I}^{+}_b} \sum_{j \in \mathcal{I}^{-}_b}
+    \Big( & \mathbf{1}[s_i > s_j] \\
+          & + \tfrac12\, \mathbf{1}[s_i = s_j] \Big).
+  \end{aligned}
+  \end{equation}
+\item Average over the bins, weighting each by its number of pairs:
+  \begin{equation}
+  \text{AUROC}_{\text{within}} =
+    \frac{\sum_{b} P_b N_b \, \text{AUROC}_b}{\sum_{b} P_b N_b}.
+  \end{equation}
+\end{enumerate}
+
+Equivalently, $\text{AUROC}_{\text{within}}$ is the share of all
+(positive, negative) pairs \emph{that fall in the same entropy bin} which
+the score orders correctly. A bin that holds only one class has no such
+pairs and drops out. A score that adds nothing beyond the fine-tuned
+model's entropy gets 0.5.
+
+\Cref{fig:within} shows why each bin is weighted by its number of pairs
+and not by its number of questions. In an undertrained model
+(\cref{fig:within}a) both classes are present in every bin, and the two
+weightings give nearly the same result (0.91 and 0.88). In a well-fit
+model (\cref{fig:within}b) the entropy alone almost separates the
+classes: the two lowest-entropy bins hold 1 and 2 unseen questions
+against 509 and 508 seen ones. The AUROCs of these bins (0.35 and 0.76)
+only say where those one or two questions happen to rank. Weighted by
+bin size, each of them counts as much as the one balanced bin and pulls
+the result down to 0.70, although the score orders 98\% of the
+comparable pairs correctly. Weighted by pairs, such a bin counts for its
+509 comparisons, and the result is 0.98. With size weighting, results
+for well-fit models varied between 0.70 and 1.00 across replications of
+the same setting; pair weighting removes this noise and changes the
+results for undertrained models by at most 0.02.
+
+\end{multicols}
+\begin{figure}[!htb]
+\centering
+\input{Figures/fig_within.pgf}
+\caption{How the within-entropy AUROC is computed (Qwen2.5-0.5B on TOFU,
+unseen task, one replication). Each dot is a question: its rank in the
+fine-tuned model's predictive entropy (x) and the posterior's score (y).
+Dashed lines cut the questions into entropy quintiles; above each bin are
+its numbers of unseen and seen questions, the AUROC inside the bin and
+its number of (unseen, seen) pairs. (a) Undertrained (2 epochs): every
+bin holds both classes, and weighting the bins by size or by pairs gives
+nearly the same result. (b) Well fit (20 epochs): the entropy alone
+nearly separates the classes. The two lowest-entropy bins hold 1 and 2
+unseen questions, and weighting bins by size lets their noisy AUROCs pull
+the result to 0.70; weighting by pairs gives 0.98.}
+\label{fig:within}
+\end{figure}
+\begin{multicols}{2}

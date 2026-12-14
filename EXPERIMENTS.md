@@ -2085,6 +2085,41 @@ live in `figures/` on the HPC (copies in the untracked `hpc_results/`).
 
 ---
 
+## Metric change: pair-weighted within-entropy AUROC (2026-12-14, local)
+
+Cause: Qwen2.5 replication 3 at 20 epochs gave posterior 0.703 / ensemble
+0.998 within entropy, raw 0.999 / 1.000. Its entropy quintiles: 1 / 509,
+2 / 508, 227 / 283, 510 / 0, 510 / 0 (unseen / seen); the posterior's bin
+AUROCs 0.35, 0.76, 0.99, so the size-weighted mean (each mixed bin weight
+510) is set by where 1-3 probes rank. Every well-fit TOFU point had this
+problem (MAP entropy alone nearly separates the classes), which made the
+"ensemble ahead once fit / posterior spread 0.70-1.00" pattern above.
+Change: bins weighted by P_b N_b (the number of positive-negative pairs),
+i.e. the share of same-bin pairs ordered correctly. scripts/within_auroc.py
+recomputes it from the stored probe_scores (size-weighted reproduces every
+stored value exactly, 222 checks); Figure 1 (plot_report_tofu_sizes.py,
+--weight size for the old) and fig_tasks use it. Exposure keeps raw AUROC:
+its within-entropy dip at f = 2-4 is there under both weightings.
+Explanation figure: plot_report_within.py -> docs/fig_within.pdf.
+TOFU, pair-weighted, means over 3 replications (posterior / ensemble 8):
+  135M  1 0.85/0.49  2 0.90/0.66  3 0.93/0.81  5 0.96/0.91  8 0.98/0.97  12 0.99/0.99  20 0.99/1.00
+  360M  1 0.82/0.44  2 0.87/0.64  3 0.92/0.83  5 0.97/0.91  8 0.98/0.96  12 0.99/0.98  20 0.99/0.99
+  Qw2.5 1 0.85/0.51  2 0.90/0.73  3 0.94/0.79  5 0.95/0.82  8 0.97/0.88  20 0.98/0.95
+  Qw3   1 0.84/0.50  2 0.90/0.73  3 0.94/0.79  5 0.95/0.82  8 0.96/0.90  20 0.96/0.94  (3-8: 2 repl.)
+  1.7B  1 0.73/0.43  2 0.90/0.71  3 0.95/0.85  5 0.98/0.91  8 0.98/0.97  12 0.99/0.98  20 0.99/0.99
+The posterior is ahead or level at every epoch on every model; once fit
+both are 0.94-1.00. This replaces the 2026-12-12 note and its correction
+(no flip once fit; that was the metric). At E0: posterior 0.90-0.93,
+ensemble ceiling 0.82-0.83 (135M, 360M) and 0.71-0.73 (Qwen, 1.7B), MAP
+1-conf 0.66-0.68. Budget passes the ensemble ceiling at K = 16 (1.7-5.5
+fine-tunes) for Qwen and 1.7B, at K = 64-128 (6-10) for 135M / 360M.
+Wrong task at E0: MAP 1-conf 0.72-0.74, posterior 0.55-0.60, ensemble
+0.52-0.62. Biographies (20 epochs) move by up to 0.12 but keep their
+winners: unseen ensemble ahead (360M 0.86 vs 0.77, 1.7B 0.93 vs 0.78),
+wrong the posterior ahead of the ensemble (0.75 vs 0.72 / 0.67). The
+report's bio, paraphrase and summary tables still hold size-weighted
+numbers: to recompute.
+
 ## Pending
 
 - **E55 Figure 1 at other model sizes** (`55a_tofu_360m_epoch.lsf` then

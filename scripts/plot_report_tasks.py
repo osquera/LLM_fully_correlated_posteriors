@@ -18,6 +18,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+import within_auroc as wa
+
 C = {"post": "#257de0", "ens": "#f47230", "map": "#8a8a8a"}
 KEYS = {"map": "MAP 1-conf", "ens": "baseline/lora_ensemble MI", "post": "token/projected_measured MI"}
 LABEL = {"map": "MAP 1-conf (1 fine-tune)", "ens": "LoRA ensemble (largest)", "post": "posterior, full"}
@@ -44,7 +46,7 @@ def main():
         for i, (name, pat) in enumerate(MODELS):
             reps = [json.loads(p.read_text())["report"] for s in (1, 2, 3) if (p := d / pat.format(s=s)).exists()]
             for k, dy in (("map", 0.22), ("ens", 0.0), ("post", -0.22)):
-                v = np.array([r["tasks"][task][KEYS[k]]["within_entropy"] for r in reps])
+                v = np.array([wa.within(r, KEYS[k], task) for r in reps])
                 y = i + dy
                 ax.plot([v.min(), v.max()], [y, y], color=C[k], lw=1.2, alpha=0.6)
                 ax.plot([v.mean()], [y], "o", color=C[k], ms=5, label=LABEL[k] if i == 0 else None)
@@ -52,7 +54,7 @@ def main():
                 ax.annotate(f"{len(reps)} repl.", (0.995, i), xycoords=("axes fraction", "data"), ha="right",
                             va="center", fontsize=6.5, color="#888888")
             print(task, name, len(reps), {k: round(float(np.mean(
-                [r["tasks"][task][KEYS[k]]["within_entropy"] for r in reps])), 3) for k in KEYS})
+                [wa.within(r, KEYS[k], task) for r in reps])), 3) for k in KEYS})
         ax.axvline(0.5, color="#000000", lw=0.6, ls=":", alpha=0.5)
         ax.set_xlim(0.4, 1.0)
         ax.set_xlabel("AUROC (within entropy)")

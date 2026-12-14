@@ -6,7 +6,7 @@ times: the unseen task split by how well the trained side was trained.
 Raw AUROC, not within entropy: from f = 4 on the trained pairs are memorised
 and near-certain, so only 1-2 of the 5 entropy bins hold both classes and the
 within-entropy AUROC rests on a sliver of the probes (it dips spuriously). Posterior, 8-member LoRA ensemble and the MAP's confidence; the
-MAP's accuracy on the trained pairs at each f is printed along the top.
+MAP's accuracy on the trained pairs at each f is printed (not drawn).
 At each model's undertrained epoch; at 20 epochs every method separates every
 f from f = 0 at raw AUROC >= 0.99 (--well-fit adds that row). Lines are means
 over the three replications, bands their min-max.
@@ -98,9 +98,6 @@ def main():
                     ax.plot(FS, v.mean(0), "o-" if m != "map" else "o--", color=C[m], lw=1.8 if m != "map" else 1,
                             ms=3, label=lab)
                 acc = np.mean([r[1] for r in res], 0)
-                for x, a in zip(FS, acc):
-                    ax.text(x, 1.01, f"{a:.2f}", transform=ax.get_xaxis_transform(), ha="center", va="bottom",
-                            fontsize=6 if args.width > 7 else 5, color="#666666", clip_on=False)
                 print(name, row, len(res), {m: np.round(np.mean([r[0][m] for r in res], 0), 3).tolist()
                                             for m in ("post", "ens", "map")}, "acc", np.round(acc, 2).tolist())
             if len(res) < 3:
@@ -116,16 +113,14 @@ def main():
             ax.grid(axis="y", alpha=0.3)
             ax.spines[["top", "right"]].set_visible(False)
             if i == 0:
-                ax.set_title(f"{name}\n", fontsize=8.5)
+                ax.set_title(name, fontsize=8.5)
     axes[0, 0].set_ylabel("AUROC, $f=0$ vs $f$" if nrow == 1 else "(a) undertrained\nAUROC, $f=0$ vs $f$")
     if nrow == 2:
         axes[1, 0].set_ylabel("(b) 20 epochs, well fit\nAUROC, $f=0$ vs $f$")
     axes[-1, len(MODELS) // 2].set_xlabel("times each trained fact is seen ($f$)")
-    fig.text(0.5, 0.965 if nrow == 2 else 0.93, "numbers along the top: the MAP's accuracy on the trained facts at that $f$",
-             ha="center", fontsize=6.5, color="#666666")
     h, lab = axes[0, 0].get_legend_handles_labels()
     fig.legend(h, lab, loc="lower center", ncol=3, frameon=False, fontsize=7, bbox_to_anchor=(0.5, 0.0))
-    fig.tight_layout(rect=(0, 0.06 if nrow == 1 else 0.04, 1, 0.92 if nrow == 1 else 0.95))
+    fig.tight_layout(rect=(0, 0.06 if nrow == 1 else 0.04, 1, 1))
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight")
     fig.savefig(Path(args.out).with_suffix(".png"), dpi=200, bbox_inches="tight")

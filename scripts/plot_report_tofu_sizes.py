@@ -316,7 +316,15 @@ def main():
     hb, lb = axes[1, 0].get_legend_handles_labels()
     la = [f"(a) {t}" for t in la]
     lb = [f"(b, c) {t}" for t in lb]
-    fig.legend(ha + hb, la + lb, loc="lower center", ncol=4, frameon=False, fontsize=7,
+    # matplotlib fills legend columns top to bottom: interleave so the top row is (a), the bottom (b, c),
+    # padding the shorter row with invisible entries
+    n = max(len(ha), len(hb))
+    blank = plt.Line2D([], [], alpha=0)
+    ha, la = ha + [blank] * (n - len(ha)), la + [""] * (n - len(la))
+    hb, lb = hb + [blank] * (n - len(hb)), lb + [""] * (n - len(lb))
+    h = [x for pair in zip(ha, hb) for x in pair]
+    lab = [x for pair in zip(la, lb) for x in pair]
+    fig.legend(h, lab, loc="lower center", ncol=n, frameon=False, fontsize=7,
                bbox_to_anchor=(0.5, 0.0), columnspacing=1.2, handlelength=1.8)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out, bbox_inches="tight")

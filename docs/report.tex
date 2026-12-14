@@ -435,30 +435,30 @@ $+0.09$ on top of softmax plus all membership scores combined
 task & model & post & ens8 & qNLL & Min-20\% \\
 \midrule
 \multirow{3}{*}{untrained vs trained, \emph{unseen} wording}
-  & 135M & 0.696 & \best{0.764} & 0.547 & 0.636 \\
-  & 360M & 0.699 & \best{0.785} & 0.569 & 0.672 \\
-  & 1.7B & 0.714 & \best{0.893} & 0.499 & 0.568 \\
+  & 135M & 0.730 & \best{0.798} & 0.560 & 0.654 \\
+  & 360M & 0.797 & \best{0.861} & 0.582 & 0.699 \\
+  & 1.7B & 0.876 & \best{0.947} & 0.512 & 0.581 \\
 \midrule
 \multirow{3}{*}{wording only (trained facts)}
-  & 135M & 0.597 & 0.622 & 0.610 & 0.589 \\
-  & 360M & 0.581 & 0.603 & 0.624 & 0.607 \\
-  & 1.7B & 0.551 & 0.588 & \best{0.658} & 0.649 \\
+  & 135M & 0.633 & 0.654 & 0.626 & 0.608 \\
+  & 360M & 0.613 & 0.632 & 0.635 & 0.622 \\
+  & 1.7B & 0.586 & 0.605 & \best{0.664} & 0.656 \\
 \bottomrule
 \end{tabular}
-\caption{Paraphrase test on biographies, within-entropy AUROC,
+\caption{Paraphrase test on biographies, AUROC,
 mean of 3 replications. Top: facts asked in a template never used in training.
 Bottom: trained facts, trained vs untrained wording. Post minus qNLL in
-unseen wording: $+0.15$ / $+0.13$ / $+0.21$, CIs above 0.}
+unseen wording: $+0.17$ / $+0.21$ / $+0.37$, CIs above 0.}
 \label{tab:para}
 \end{table}
 
 The paraphrase test (Table~\ref{tab:para}) makes the same point on the
 biographies. When trained and untrained facts are both asked in a phrasing
-never seen in training, membership scores fall to chance (qNLL
-0.50--0.57), while the posterior and the ensemble lose only 0.03--0.05
-from their seen-wording scores (0.75--0.76 for the posterior). On trained
+never seen in training, membership scores fall to near chance (qNLL
+0.51--0.58), while the posterior and the ensemble lose only 0.02--0.09
+from their seen-wording scores (0.73--0.88 for the posterior). On trained
 facts that differ only in wording, the membership scores react more than
-the posterior at 360M and 1.7B (0.66 vs 0.55 at 1.7B). The posterior's lead over qNLL is largest at 1.7B.
+the posterior at 360M and 1.7B (0.66 vs 0.59 at 1.7B). The posterior's lead over qNLL is largest at 1.7B.
 On the biographies membership scores explain none of the posterior's
 unseen or error signal.
 

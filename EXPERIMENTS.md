@@ -2206,6 +2206,12 @@ Raw numbers (mean of 3 replications):
   ens8 0.836, 1-conf 0.820.
   E30 error-type AUROCs are within-entropy (size-weighted); the report keeps
   the mechanism without numbers.
+  Paraphrase (E51, e51_summary_<m>_raw.json), unseen wording post / ens8 /
+  qNLL / Min-20%: 135M 0.730 / 0.798 / 0.560 / 0.654; 360M 0.797 / 0.861 /
+  0.582 / 0.699; 1.7B 0.876 / 0.947 / 0.512 / 0.581; post - qNLL +0.170 /
+  +0.214 / +0.365, CIs above 0. Wording only post / qNLL: 0.633 / 0.626,
+  0.613 / 0.635, 0.586 / 0.664. Wrong, unseen wording: post 0.81 / 0.86 /
+  0.91 vs ens8 0.76 / 0.81 / 0.74.
 
 ## Pending
 

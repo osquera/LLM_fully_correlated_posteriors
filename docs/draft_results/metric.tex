@@ -51,15 +51,15 @@ model's entropy gets 0.5.
 \Cref{fig:within} shows why each bin is weighted by its number of pairs
 and not by its number of questions. In an undertrained model
 (\cref{fig:within}a) both classes are present in every bin, and the two
-weightings give nearly the same result (0.91 and 0.88). In a well-fit
+weightings give nearly the same result (0.905 and 0.884). In a well-fit
 model (\cref{fig:within}b) the entropy alone almost separates the
 classes: the two lowest-entropy bins hold 1 and 2 unseen questions
 against 509 and 508 seen ones. The AUROCs of these bins (0.35 and 0.76)
 only say where those one or two questions happen to rank. Weighted by
 bin size, each of them counts as much as the one balanced bin and pulls
-the result down to 0.70, although the score orders 98\% of the
+the result down to 0.703, although the score orders 98\% of the
 comparable pairs correctly. Weighted by pairs, such a bin counts for its
-509 comparisons, and the result is 0.98. With size weighting, results
+509 comparisons, and the result is 0.984. With size weighting, results
 for well-fit models varied between 0.70 and 1.00 across replications of
 the same setting; pair weighting removes this noise and changes the
 results for undertrained models by at most 0.02.
@@ -81,7 +81,7 @@ bin holds both classes, and weighting the bins by size or by pairs gives
 nearly the same result. (b) Well fit (20 epochs): the entropy alone
 nearly separates the classes. The two lowest-entropy bins hold 1 and 2
 unseen questions, and weighting bins by size lets their noisy AUROCs pull
-the result to 0.70; weighting by pairs gives 0.98.}
+the result to 0.703; weighting by pairs gives 0.984.}
 \label{fig:within}
 \end{figure}
 \begin{multicols}{2}

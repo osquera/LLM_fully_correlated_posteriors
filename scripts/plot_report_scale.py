@@ -23,22 +23,22 @@ SMOL = [135e6, 360e6, 1.7e9]
 QWEN = {"Qwen2.5-0.5B": (494e6, "s"), "Qwen3-0.6B": (596e6, "^")}
 
 # method -> (SmolLM2 values at SMOL, {qwen: value}); None = not run
-DATA = {
+DATA = {  # within-entropy AUROC, bins weighted by pairs (scripts/report_tables_within.py, Figure 1)
     "(a) TOFU, unseen (undertrained)": {
-        # 135M: 3 epochs, 48 members (equal cost); 360M: 3 epochs, 16 members, replication 1 of E55
-        # so far; 1.7B / Qwen: 2 epochs, 16 members
-        "post": ([0.926, 0.924, 0.892], {"Qwen2.5-0.5B": 0.889, "Qwen3-0.6B": 0.892}),
-        "ens": ([0.813, 0.817, 0.711], {"Qwen2.5-0.5B": 0.711, "Qwen3-0.6B": 0.712}),
+        # 135M: 3 epochs, 48 members (equal cost); 360M: 3 epochs, 16 members (E55);
+        # 1.7B / Qwen: 2 epochs, 16 members
+        "post": ([0.932, 0.924, 0.895], {"Qwen2.5-0.5B": 0.904, "Qwen3-0.6B": 0.902}),
+        "ens": ([0.817, 0.826, 0.713], {"Qwen2.5-0.5B": 0.729, "Qwen3-0.6B": 0.727}),
     },
     "(b) biographies, unseen (well fit)": {
-        "post": ([0.788, 0.817, 0.820], {"Qwen2.5-0.5B": 0.681, "Qwen3-0.6B": 0.700}),
-        "ens": ([0.879, 0.918, 0.959], {"Qwen2.5-0.5B": 0.733, "Qwen3-0.6B": 0.770}),
-        "map": ([0.596, 0.558, 0.638], {"Qwen2.5-0.5B": 0.584, "Qwen3-0.6B": 0.606}),
+        "post": ([0.737, 0.770, 0.785], {"Qwen2.5-0.5B": 0.646, "Qwen3-0.6B": 0.670}),
+        "ens": ([0.826, 0.857, 0.929], {"Qwen2.5-0.5B": 0.678, "Qwen3-0.6B": 0.716}),
+        "map": ([0.562, 0.575, 0.665], {"Qwen2.5-0.5B": 0.573, "Qwen3-0.6B": 0.580}),
     },
     "(c) biographies, wrong answers": {
-        "post": ([0.784, 0.764, 0.740], {"Qwen2.5-0.5B": 0.683, "Qwen3-0.6B": 0.677}),
-        "ens": ([0.770, 0.836, 0.731], {"Qwen2.5-0.5B": 0.629, "Qwen3-0.6B": 0.648}),
-        "map": ([0.713, 0.658, 0.657], {"Qwen2.5-0.5B": 0.676, "Qwen3-0.6B": 0.667}),
+        "post": ([0.730, 0.752, 0.747], {"Qwen2.5-0.5B": 0.650, "Qwen3-0.6B": 0.648}),
+        "ens": ([0.681, 0.720, 0.669], {"Qwen2.5-0.5B": 0.583, "Qwen3-0.6B": 0.588}),
+        "map": ([0.688, 0.670, 0.743], {"Qwen2.5-0.5B": 0.656, "Qwen3-0.6B": 0.656}),
     },
 }
 STYLE = {"post": dict(ls="-", lw=2), "ens": dict(ls="-", lw=2), "map": dict(ls="--", lw=1.2)}

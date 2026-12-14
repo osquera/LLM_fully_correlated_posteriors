@@ -11767,10 +11767,10 @@
 \pgfsetstrokecolor{currentstroke}%
 \pgfsetdash{}{0pt}%
 \pgfpathmoveto{\pgfqpoint{1.028495in}{0.589233in}}%
-\pgfpathlineto{\pgfqpoint{2.289130in}{0.589233in}}%
-\pgfpathquadraticcurveto{\pgfqpoint{2.318297in}{0.589233in}}{\pgfqpoint{2.318297in}{0.618400in}}%
-\pgfpathlineto{\pgfqpoint{2.318297in}{0.851771in}}%
-\pgfpathquadraticcurveto{\pgfqpoint{2.318297in}{0.880938in}}{\pgfqpoint{2.289130in}{0.880938in}}%
+\pgfpathlineto{\pgfqpoint{2.344493in}{0.589233in}}%
+\pgfpathquadraticcurveto{\pgfqpoint{2.373659in}{0.589233in}}{\pgfqpoint{2.373659in}{0.618400in}}%
+\pgfpathlineto{\pgfqpoint{2.373659in}{0.851771in}}%
+\pgfpathquadraticcurveto{\pgfqpoint{2.373659in}{0.880938in}}{\pgfqpoint{2.344493in}{0.880938in}}%
 \pgfpathlineto{\pgfqpoint{1.028495in}{0.880938in}}%
 \pgfpathquadraticcurveto{\pgfqpoint{0.999328in}{0.880938in}}{\pgfqpoint{0.999328in}{0.851771in}}%
 \pgfpathlineto{\pgfqpoint{0.999328in}{0.618400in}}%
@@ -11783,13 +11783,13 @@
 \definecolor{textcolor}{rgb}{0.000000,0.000000,0.000000}%
 \pgfsetstrokecolor{textcolor}%
 \pgfsetfillcolor{textcolor}%
-\pgftext[x=1.028495in, y=0.768173in, left, base]{\color{textcolor}{\rmfamily\fontsize{7.000000}{8.400000}\selectfont\catcode`\^=\active\def^{\ifmmode\sp\else\^{}\fi}\catcode`\%=\active\def%{\%}weighted by pairs: 0.91}}%
+\pgftext[x=1.028495in, y=0.768173in, left, base]{\color{textcolor}{\rmfamily\fontsize{7.000000}{8.400000}\selectfont\catcode`\^=\active\def^{\ifmmode\sp\else\^{}\fi}\catcode`\%=\active\def%{\%}weighted by pairs: 0.905}}%
 \end{pgfscope}%
 \begin{pgfscope}%
 \definecolor{textcolor}{rgb}{0.000000,0.000000,0.000000}%
 \pgfsetstrokecolor{textcolor}%
 \pgfsetfillcolor{textcolor}%
-\pgftext[x=1.028495in, y=0.651488in, left, base]{\color{textcolor}{\rmfamily\fontsize{7.000000}{8.400000}\selectfont\catcode`\^=\active\def^{\ifmmode\sp\else\^{}\fi}\catcode`\%=\active\def%{\%}weighted by bin size: 0.88}}%
+\pgftext[x=1.028495in, y=0.651488in, left, base]{\color{textcolor}{\rmfamily\fontsize{7.000000}{8.400000}\selectfont\catcode`\^=\active\def^{\ifmmode\sp\else\^{}\fi}\catcode`\%=\active\def%{\%}weighted by bin size: 0.884}}%
 \end{pgfscope}%
 \begin{pgfscope}%
 \definecolor{textcolor}{rgb}{0.333333,0.333333,0.333333}%
@@ -23591,10 +23591,10 @@
 \pgfsetstrokecolor{currentstroke}%
 \pgfsetdash{}{0pt}%
 \pgfpathmoveto{\pgfqpoint{3.801990in}{0.589233in}}%
-\pgfpathlineto{\pgfqpoint{5.062625in}{0.589233in}}%
-\pgfpathquadraticcurveto{\pgfqpoint{5.091792in}{0.589233in}}{\pgfqpoint{5.091792in}{0.618400in}}%
-\pgfpathlineto{\pgfqpoint{5.091792in}{0.851771in}}%
-\pgfpathquadraticcurveto{\pgfqpoint{5.091792in}{0.880938in}}{\pgfqpoint{5.062625in}{0.880938in}}%
+\pgfpathlineto{\pgfqpoint{5.117988in}{0.589233in}}%
+\pgfpathquadraticcurveto{\pgfqpoint{5.147155in}{0.589233in}}{\pgfqpoint{5.147155in}{0.618400in}}%
+\pgfpathlineto{\pgfqpoint{5.147155in}{0.851771in}}%
+\pgfpathquadraticcurveto{\pgfqpoint{5.147155in}{0.880938in}}{\pgfqpoint{5.117988in}{0.880938in}}%
 \pgfpathlineto{\pgfqpoint{3.801990in}{0.880938in}}%
 \pgfpathquadraticcurveto{\pgfqpoint{3.772824in}{0.880938in}}{\pgfqpoint{3.772824in}{0.851771in}}%
 \pgfpathlineto{\pgfqpoint{3.772824in}{0.618400in}}%
@@ -23607,13 +23607,13 @@
 \definecolor{textcolor}{rgb}{0.000000,0.000000,0.000000}%
 \pgfsetstrokecolor{textcolor}%
 \pgfsetfillcolor{textcolor}%
-\pgftext[x=3.801990in, y=0.768173in, left, base]{\color{textcolor}{\rmfamily\fontsize{7.000000}{8.400000}\selectfont\catcode`\^=\active\def^{\ifmmode\sp\else\^{}\fi}\catcode`\%=\active\def%{\%}weighted by pairs: 0.98}}%
+\pgftext[x=3.801990in, y=0.768173in, left, base]{\color{textcolor}{\rmfamily\fontsize{7.000000}{8.400000}\selectfont\catcode`\^=\active\def^{\ifmmode\sp\else\^{}\fi}\catcode`\%=\active\def%{\%}weighted by pairs: 0.984}}%
 \end{pgfscope}%
 \begin{pgfscope}%
 \definecolor{textcolor}{rgb}{0.000000,0.000000,0.000000}%
 \pgfsetstrokecolor{textcolor}%
 \pgfsetfillcolor{textcolor}%
-\pgftext[x=3.801990in, y=0.651488in, left, base]{\color{textcolor}{\rmfamily\fontsize{7.000000}{8.400000}\selectfont\catcode`\^=\active\def^{\ifmmode\sp\else\^{}\fi}\catcode`\%=\active\def%{\%}weighted by bin size: 0.70}}%
+\pgftext[x=3.801990in, y=0.651488in, left, base]{\color{textcolor}{\rmfamily\fontsize{7.000000}{8.400000}\selectfont\catcode`\^=\active\def^{\ifmmode\sp\else\^{}\fi}\catcode`\%=\active\def%{\%}weighted by bin size: 0.703}}%
 \end{pgfscope}%
 \begin{pgfscope}%
 \definecolor{textcolor}{rgb}{0.000000,0.000000,0.000000}%

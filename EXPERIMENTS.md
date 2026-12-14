@@ -2119,6 +2119,38 @@ winners: unseen ensemble ahead (360M 0.86 vs 0.77, 1.7B 0.93 vs 0.78),
 wrong the posterior ahead of the ensemble (0.75 vs 0.72 / 0.67). The
 report's bio, paraphrase and summary tables still hold size-weighted
 numbers: to recompute.
+Recomputed 2026-12-14 (report.tex now uses pairs throughout).
+`scripts/report_tables_within.py` (--weight size reproduces every stored
+TOFU and bio table value exactly) -> hpc_results/report_tables_within.json.
+`analyze_posterior.stratified_auroc` now weights by pairs by default
+(`weighted_size` keeps the old), so analyze_phrasings / bootstrap_bio /
+error_breakdown / evaluate_bio use pairs from now on; analyze_phrasings
+reproduced the stored E51 summary exactly under size weighting first.
+  TOFU E0 (post / ens / qNLL; known-author post / qNLL): 135M 0.932 / 0.817
+  (48) / 0.906; 0.924 / 0.829. 1.7B 0.895 / 0.713 / 0.918; 0.889 / 0.848.
+  Qwen2.5 0.904 / 0.729 / 0.899; 0.892 / 0.821. Qwen3 0.902 / 0.727 /
+  0.887; 0.892 / 0.801. Cluster bootstrap post - ens: 135M +0.115 [+0.104,
+  +0.126], 1.7B +0.183 [+0.171, +0.195] (bootstrap_e49_tofuh*_pairs.json).
+  Bio (unseen post / ens8 / 1-conf; wrong post / ens8 / 1-conf): 135M 0.737
+  / 0.826 / 0.562; 0.730 / 0.681 / 0.688. 360M 0.770 / 0.857 / 0.575; 0.752
+  / 0.720 / 0.670. 1.7B 0.785 / 0.929 / 0.665; 0.747 / 0.669 / 0.743.
+  Qwen2.5 0.646 / 0.678 / 0.573; 0.650 / 0.583 / 0.656. Qwen3 0.670 / 0.716
+  / 0.580; 0.648 / 0.588 / 0.656. Wrong: posterior > ensemble on all 5, the
+  MAP's 1-conf level with it at 1.7B and on Qwen. 360M wrong ens 2 / 4 / 8:
+  0.692 / 0.711 / 0.720 (the old "4-8 members beat it" is gone). 1.7B bio
+  wrong isotropic 0.735.
+  Paraphrase (E51, e51_summary_<m>_pairs.json), unseen wording post / ens8 /
+  qNLL / Min-20%: 135M 0.696 / 0.764 / 0.547 / 0.636; 360M 0.699 / 0.785 /
+  0.569 / 0.672; 1.7B 0.714 / 0.893 / 0.499 / 0.568; post - qNLL +0.15 /
+  +0.13 / +0.21, CIs above 0. Wording only: 0.597 / 0.581 / 0.551 (post).
+  Laplace (E43, bio 135M): as published 0.39-0.51, norm-matched = isotropic,
+  0.05-0.16 below the posterior. 135M TOFU budget K = 8 / 16 / 32 / 64 / 128
+  / 256 / 384: 0.730 / 0.738 / 0.756 / 0.784 / 0.827 / 0.884 / 0.914;
+  ensemble 2 / 4 / 8-48: 0.767 / 0.798 / 0.811-0.817; isotropic 0.720;
+  dedupe reference 0.916 vs 0.927.
+  Not recomputed: E30 error-type breakdown (needs the bio checkpoints on the
+  cluster; footnoted in the report as size-weighted): rerun
+  33_bio_error_breakdown.lsf with the current code.
 
 ## Pending
 

@@ -73,7 +73,7 @@ def main():
             ptxt = "0" if pairs == 0 else (f"{pairs / 1000:.0f}k" if pairs >= 1000 else str(pairs))
             ax.text(xc, 1.02, f"{b['n_pos']} / {b['n_neg']}\n{a}\n{ptxt}\n{edges[k]:.2g}–{edges[k + 1]:.2g}", transform=ax.get_xaxis_transform(),
                     ha="center", va="bottom", fontsize=6.3, linespacing=1.15)
-        ax.text(0.03, 0.04, f"weighted by pairs: {det['value']:.2f}\nweighted by bin size: {size_w:.2f}",
+        ax.text(0.03, 0.04, f"weighted by pairs: {det['value']:.3f}\nweighted by bin size: {size_w:.3f}",
                 transform=ax.transAxes, fontsize=7, va="bottom",
                 bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#bbbbbb", lw=0.6))
         ax.set_title(title, fontsize=8.5, pad=42)

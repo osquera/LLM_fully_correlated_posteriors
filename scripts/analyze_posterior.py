@@ -84,11 +84,19 @@ def parse_args():
 
 # ---------------------------------------------------------------- analysis 1
 
-def stratified_auroc(wrong, score, strata, n_bins):
-    """Error AUROC of ``score`` within quantile bins of ``strata``, size-weighted."""
+def stratified_auroc(wrong, score, strata, n_bins, weight="pairs"):
+    """AUROC of ``score`` within quantile bins of ``strata``.
+
+    Bins are weighted by their number of (positive, negative) pairs (default),
+    i.e. the result is the share of same-bin pairs ordered correctly. weight=
+    "size" weights by probes per bin, the definition before 2026-12-14: a bin
+    with 1 positive and 509 negatives then counts as much as a balanced one,
+    which made well-fit results swing 0.7-1.0 (scripts/within_auroc.py).
+    ``weighted`` follows ``weight``; ``weighted_size`` is always the old one.
+    """
     edges = torch.quantile(strata.double(), torch.linspace(0, 1, n_bins + 1, dtype=torch.float64))
     b = torch.bucketize(strata.double(), edges[1:-1])
-    tot, w, per_bin = 0.0, 0, []
+    tot, w, tot_s, w_s, per_bin = 0.0, 0, 0.0, 0, []
     for k in range(n_bins):
         m = b == k
         y, s = wrong[m], score[m]
@@ -97,9 +105,14 @@ def stratified_auroc(wrong, score, strata, n_bins):
             continue
         a = auroc(s[~y], s[y])
         per_bin.append(a)
-        tot += a * int(m.sum())
-        w += int(m.sum())
-    return {"weighted": tot / max(w, 1), "per_bin": per_bin,
+        npos = int(y.sum())
+        pairs, size = npos * (int(m.sum()) - npos), int(m.sum())
+        wk = pairs if weight == "pairs" else size
+        tot += a * wk
+        w += wk
+        tot_s += a * size
+        w_s += size
+    return {"weighted": tot / max(w, 1), "weighted_size": tot_s / max(w_s, 1), "per_bin": per_bin,
             "bin_error_rate": [float(wrong[b == k].float().mean()) for k in range(n_bins)]}
 
 

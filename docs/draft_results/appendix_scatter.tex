@@ -1,14 +1,7 @@
 % Appendix: entropy against MI per probe. \input this after \appendix, outside
-% multicols (the figure spans the page width). Needs Figures/fig_scatter.pgf.
+% multicols (the figure spans the page width). Needs Figures/fig_scatter.tex and .pgf.
 
 \section{Entropy and MI per probe}
 \label{app:scatter}
 
-\begin{figure}[!htb]
-\centering
-\input{Figures/fig_scatter.pgf}
-\caption{Entropy of the fine-tuned model against the posterior's MI per
-question (TOFU, Qwen2.5-0.5B). (a) Undertrained: at equal entropy, unseen
-questions get a higher MI. (b) Well fit: entropy alone separates them.}
-\label{fig:scatter}
-\end{figure}
+\input{Figures/fig_scatter}

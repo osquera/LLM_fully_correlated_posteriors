@@ -1,0 +1,10 @@
+% Entropy against MI per question: figure, caption and label in one file.
+% \input{Figures/fig_scatter} outside multicols (it spans the page width).
+\begin{figure}[!htb]
+\centering
+\input{Figures/fig_scatter.pgf}
+\caption{Entropy of the fine-tuned model against the posterior's MI per
+question (TOFU, Qwen2.5-0.5B). (a) Undertrained: at equal entropy, unseen
+questions get a higher MI. (b) Well fit: entropy alone separates them.}
+\label{fig:scatter}
+\end{figure}

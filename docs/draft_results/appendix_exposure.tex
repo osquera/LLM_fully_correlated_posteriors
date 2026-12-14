@@ -7,16 +7,14 @@
 \begin{figure}[!htb]
 \centering
 \input{Figures/fig_exposure.pgf}
-\caption{TOFU, unseen facts by exposure: raw AUROC of never-trained facts ($f=0$)
+\caption{TOFU, unseen facts by exposure: AUROC of never-trained facts ($f=0$)
 against trained facts seen $f$ times, for the posterior, an 8-member
 ensemble and the MAP's confidence. (a) At each model's undertrained epoch
 (as in \cref{fig:tofu}b): the posterior's lead is in the facts seen once,
 which the model has mostly not yet learned. (b) At 20 epochs, when the
 model is well fit (as in \cref{fig:tofu}c): even facts seen once are memorised
 and every method separates every $f$ at 0.98--1.00 (the MAP's confidence
-0.92 on Qwen3-0.6B at $f=1$). Raw AUROC rather than within entropy: from
-$f=4$ the trained facts are near-certain, so only one or two of the five
-entropy bins hold both classes. Numbers above each panel: the MAP's
+0.92 on Qwen3-0.6B at $f=1$). Numbers above each panel: the MAP's
 accuracy on the trained facts at that $f$. Lines are means over the three
 replications, bands their range.}
 \label{fig:exposure}

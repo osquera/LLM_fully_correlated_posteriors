@@ -9,29 +9,30 @@
 
 \paragraph{Unseen facts in undertrained models.}
 At the undertrained point the posterior separates never-trained from
-trained questions with a within-entropy AUROC of 0.90--0.93 on every
-model (\cref{fig:tofu}b). The LoRA ensemble reaches 0.82--0.83 on the two
-smaller SmolLM2 models and 0.71--0.73 on the Qwen models and
-SmolLM2-1.7B, and the fine-tuned model's own confidence 0.66--0.68. More
+trained questions with an AUROC of 0.92--0.94 on every model
+(\cref{fig:tofu}b). The LoRA ensemble reaches 0.85--0.88 on the two
+smaller SmolLM2 models and 0.77--0.82 on the Qwen models and
+SmolLM2-1.7B, and the fine-tuned model's own confidence 0.74--0.77. More
 members do not close the gap: the ensemble's AUROC levels off after 4--8
 members, and 48 members on SmolLM2-135M, at about the posterior's full
-cost, still reach only 0.82.
+cost, still reach only 0.85.
 
 \paragraph{Training length.}
 The posterior's lead depends on how far the model is from fitting its
 data (\cref{fig:tofu}a). It is largest after one epoch, where the
-8-member ensemble is at or below chance (0.43--0.51) while the posterior
-scores 0.73--0.85: the members have not yet diverged in a useful way. As
-training continues the ensemble catches up, and the posterior is ahead
-or level at every training length on every model. At 20 epochs both
-reach 0.94--1.00 (\cref{fig:tofu}c): once a model is well fit, its
-never-trained facts are easy to detect for either method.
+8-member ensemble is near chance (0.48--0.62, below the model's own
+confidence) while the posterior scores 0.76--0.86: the members have not
+yet diverged in a useful way. As training continues the ensemble catches
+up, and the posterior is ahead or level at every training length on every
+model; the two meet at 5--8 epochs. At 20 epochs every method, the
+model's own confidence included, reaches 0.96--1.00 (\cref{fig:tofu}c):
+once a model is well fit, its never-trained facts are easy to detect.
 
 \paragraph{Exposure.}
 Splitting the trained facts by how often they were seen shows where the
 posterior's lead comes from (\cref{fig:exposure}, Appendix~\ref{app:exposure}). Facts seen once are mostly not
 yet learned (the MAP answers 35--56\% of them correctly); against these,
-the posterior separates never-trained facts with a raw AUROC of
+the posterior separates never-trained facts with an AUROC of
 0.89--0.92, the ensemble 0.74--0.82 and the MAP's confidence 0.50--0.60.
 From two exposures the model answers most trained questions correctly
 (87--98\%) and its confidence alone reaches 0.80--0.93; from four, every
@@ -48,10 +49,11 @@ At the undertrained point the full posterior costs 60--112 fine-tunes,
 since the fine-tunes are short and the per-batch Jacobian has high rank.
 The fixed-size sketch gives a cheaper posterior on a budget
 (\cref{fig:tofu}b, open squares). On the Qwen models and SmolLM2-1.7B it
-passes the ensemble's ceiling already at the smallest sketch, $K = 16$
-(2--6 fine-tunes, 0.75--0.76 against 0.71--0.73); on the two smaller SmolLM2
-models from $K = 64$--$128$ (6--10 fine-tunes). At $K = 512$ (30--50
-fine-tunes) it is within 0.01--0.03 of the full posterior. When the model
+reaches the ensemble's ceiling already at the smallest sketch, $K = 16$
+(2--6 fine-tunes, 0.79--0.83 against 0.77--0.82); on the two smaller
+SmolLM2 models it passes it from $K = 128$ (7--10 fine-tunes). At
+$K = 512$ (30--50 fine-tunes) it is within 0.005--0.02 of the full
+posterior. When the model
 is well fit, a fine-tune takes about ten times longer while the
 posterior's own run time stays about the same, so the full posterior
 costs only 6--9 fine-tunes (\cref{fig:tofu}c); by then, however, the
@@ -61,7 +63,7 @@ ensemble is about as good.
 \begin{figure}[!htb]
 \centering
 \input{Figures/fig_tofu_sizes.pgf}
-\caption{Unseen questions on TOFU, within-entropy AUROC for five models.
+\caption{Unseen questions on TOFU, AUROC for five models.
 (a) Over training length; the epochs shown in rows
 (b) and (c) are shaded. (b) At each model's undertrained point, against
 compute in fine-tunes: LoRA ensembles of 2--16 members (48 on

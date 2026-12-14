@@ -2160,6 +2160,53 @@ reproduced the stored E51 summary exactly under size weighting first.
   cluster; footnoted in the report as size-weighted): rerun
   33_bio_error_breakdown.lsf with the current code.
 
+## Metric change 2: plain (raw) AUROC everywhere (2026-12-14, local)
+
+Decision: the report and the two-column draft report the plain AUROC of
+each score, always next to the MAP's own confidence (1-conf), plus the
+logistic gain (unchanged) as the one "beyond the softmax" check. Within-
+entropy bins are dropped: they took a section, a figure and an appendix to
+explain, and the bin-count sweep (scripts/plot_report_bins.py,
+docs/fig_bins.png) showed they change margins, not winners: undertrained,
+the posterior is flat 0.92-0.94 -> 0.89-0.93 from 1 to 5 bins, the
+ensemble falls 0.78-0.88 -> 0.71-0.83, 1-conf 0.74-0.77 -> 0.66-0.68.
+Code: within_auroc.raw() / n_bins=1; plot_report_tofu_sizes.py --bins
+(default 1); plot_report_scale.py DATA raw; analyze_phrasings.py and
+bootstrap_bio.py with --n-bins 1.
+Raw numbers (mean of 3 replications):
+  TOFU tab:tofu (E49 files) unseen post / ens (48 at 135M, else 16) / qNLL;
+  known-author post / qNLL: 135M 0.925 / 0.847 / 0.922; 0.906 / 0.861. 1.7B
+  0.916 / 0.773 / 0.933; 0.903 / 0.880. Qwen2.5 0.925 / 0.823 / 0.923; 0.904
+  / 0.863. Qwen3 0.923 / 0.815 / 0.913; 0.905 / 0.847. Bootstrap post - ens
+  (person cluster): 135M +0.078 [+0.070, +0.087], 1.7B +0.143 [+0.130,
+  +0.156] (bootstrap_e49_tofuh{,1p7}_raw.json). TOFU wrong: post 0.80-0.86,
+  ens 0.71-0.87, 1-conf 0.92-0.94.
+  Figure 1 (E55): undertrained post 0.92-0.94, ensemble ceiling 0.85 /
+  0.88 / 0.82 / 0.82 / 0.77 (135M / 360M / Qwen2.5 / Qwen3 / 1.7B), 1-conf
+  0.74-0.77; 1 epoch post 0.76-0.86, ens 0.48-0.62, 1-conf 0.57-0.68; the
+  two meet at 5-8 epochs; 20 epochs everything 0.96-1.00 (1-conf 0.955 on
+  Qwen3). Budget K = 16: 0.811 / 0.847 / 0.829 / 0.823 / 0.793; passes the
+  ceiling at K = 16 on Qwen and 1.7B, K = 128 on 135M / 360M; K = 512
+  within 0.005-0.02 of the full posterior.
+  Bio tab:bio unseen post / ens8 / 1-conf, wrong post / ens8 / 1-conf:
+  135M 0.844 / 0.903 / 0.786, 0.879 / 0.801 / 0.864; 360M 0.899 / 0.944 /
+  0.848, 0.917 / 0.829 / 0.900; 1.7B 0.930 / 0.975 / 0.903, 0.941 / 0.783 /
+  0.940; Qwen2.5 0.744 / 0.755 / 0.711, 0.826 / 0.731 / 0.827; Qwen3 0.753
+  / 0.784 / 0.708, 0.805 / 0.712 / 0.808. 1.7B wrong isotropic 0.939. So
+  on bio wrong the posterior beats the ensemble everywhere but is within
+  0.02 of 1-conf (level from 1.7B and on Qwen): the softmax already has it.
+  Laplace (E43): as published 0.47-0.52, norm-matched 0.80 / 0.86 = isotropic,
+  0.02-0.05 below the posterior. Sketch (E36 / E41, LoRA): exact vs sketch
+  0.856 / 0.855; k = 64 / 96 lose 0.02 / 0.01. 135M TOFU budget K = 8 / 16
+  / 32 / 64 / 128 / 256 / 384: 0.805 / 0.811 / 0.821 / 0.838 / 0.864 / 0.898
+  / 0.916; ensemble 2 / 4 / 8 / 48: 0.822 / 0.837 / 0.844 / 0.847; isotropic
+  0.799; 1-conf 0.748; dedupe reference 0.910 vs 0.916 (corpus 1).
+  Semantic entropy (E46): bio wrong 0.845 / 0.865 vs 1-conf 0.864 / 0.900;
+  PopQA wrong SE 0.907, 1-conf 0.881, post 0.855; PopQA unseen post 0.849,
+  ens8 0.836, 1-conf 0.820.
+  E30 error-type AUROCs are within-entropy (size-weighted); the report keeps
+  the mechanism without numbers.
+
 ## Pending
 
 - **E55 Figure 1 at other model sizes** (`55a_tofu_360m_epoch.lsf` then

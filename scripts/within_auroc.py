@@ -82,19 +82,25 @@ def task_mask(report, task):
     return p(f), n(f)
 
 
-def within_detail(report, key, task="unseen", weight="pairs"):
+def within_detail(report, key, task="unseen", weight="pairs", n_bins=N_BINS):
     pos, neg = task_mask(report, task)
     keep = pos | neg
     sc = report["probe_scores"]
     return stratified(pos[keep], np.asarray(sc[key])[keep], np.asarray(sc["MAP entropy"])[keep],
-                      weight=weight)
+                      n_bins=n_bins, weight=weight)
 
 
-def within(report, key, task="unseen", weight="pairs"):
-    return within_detail(report, key, task, weight)["value"]
+def within(report, key, task="unseen", weight="pairs", n_bins=N_BINS):
+    """Within-entropy AUROC; n_bins=1 is the plain (raw) AUROC."""
+    return within_detail(report, key, task, weight, n_bins)["value"]
 
 
-def subset_mean(report, k, task="unseen", family="baseline/lora_ensemble", weight="pairs"):
+def raw(report, key, task="unseen"):
+    """Plain AUROC of the task (no entropy bins): what the report uses since 2026-12-14."""
+    return within(report, key, task, n_bins=1)
+
+
+def subset_mean(report, k, task="unseen", family="baseline/lora_ensemble", weight="pairs", n_bins=N_BINS):
     """Mean over the disjoint k-member groups the eval scored (keys family[k:j] MI)."""
     keys = [x for x in report["probe_scores"] if x.startswith(f"{family}[{k}:") and x.endswith(" MI")]
-    return float(np.mean([within(report, x, task, weight) for x in keys])) if keys else None
+    return float(np.mean([within(report, x, task, weight, n_bins) for x in keys])) if keys else None

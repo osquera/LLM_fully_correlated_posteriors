@@ -1,6 +1,6 @@
 """Report Figure 1 at five models (TOFU, 3 replications; E44-E55).
 
-Top row, one panel per model: unseen within-entropy AUROC against training
+Top row, one panel per model: unseen AUROC against training
 length (posterior, 8-member ensemble, MAP 1-conf), the undertrained epoch E0
 shaded. Bottom row: at E0, AUROC against compute in fine-tunes (ensembles of
 2-16 or 2-48 members, the posterior on a budget sketch, the full posterior).
@@ -65,14 +65,15 @@ MIN_POS = 30  # fewer positives (the wrong task once the model is fit): the AURO
 
 
 WEIGHT = "pairs"  # within-entropy bins weighted by (positive, negative) pairs; see within_auroc.py
+BINS = 1  # entropy bins: 1 = plain AUROC (the report's metric since 2026-12-14); 5 = within-entropy
 
 
 def within(r, name, task=None):
-    return wa.within(r, name, task or TASK, WEIGHT)
+    return wa.within(r, name, task or TASK, WEIGHT, BINS)
 
 
 def sub(r, k):
-    return wa.subset_mean(r, k, TASK, weight=WEIGHT)
+    return wa.subset_mean(r, k, TASK, weight=WEIGHT, n_bins=BINS)
 
 
 def fname(pattern, **kw):
@@ -130,10 +131,11 @@ def main():
     ap.add_argument("--width", type=float, default=8.8, help="figure width in inches (6.69 = A4, 2 cm margins)")
     ap.add_argument("--weight", default="pairs", choices=["pairs", "size"],
                     help="within-entropy bin weights (size: the old, unstable once fit)")
+    ap.add_argument("--bins", type=int, default=1, help="entropy bins (1 = plain AUROC, 5 = within-entropy)")
     ap.add_argument("--pgf", default=None, help="also write a .pgf for \\input, in the document's own font")
     args = ap.parse_args()
-    global TASK, WEIGHT
-    TASK, WEIGHT = args.task, args.weight
+    global TASK, WEIGHT, BINS
+    TASK, WEIGHT, BINS = args.task, args.weight, args.bins
     args.out = args.out or ("docs/fig_tofu_sizes.pdf" if TASK == "unseen" else f"docs/fig_tofu_sizes_{TASK}.pdf")
     d = Path(args.dir)
     hf = {"SmolLM2-135M": "HuggingFaceTB/SmolLM2-135M", "SmolLM2-360M": "HuggingFaceTB/SmolLM2-360M",
@@ -303,6 +305,12 @@ def main():
         ax.axhline(0.5, color="#000000", lw=0.6, ls=":", alpha=0.5)
     for ax in axes[1:].flat:
         ax.set_ylim(0.55 if TASK != "wrong" else 0.3, 1.0)
+    if BINS == 1 and TASK != "wrong":  # plain AUROC: undertrained values 0.73-0.94, well fit all >= 0.93
+        for ax in axes[1]:
+            ax.set_ylim(0.7, 0.96)
+        if nrow == 3:
+            for ax in axes[2]:
+                ax.set_ylim(0.9, 1.003)
     axes[0, 0].set_ylabel(f"(a) {TASK} AUROC")
     # rows (b) / (c): the epoch they are at is the band of that label in row (a)
     axes[1, 0].set_ylabel(f"(b) undertrained\n{TASK} AUROC")

@@ -1,0 +1,42 @@
+{
+  "evals": [
+    "../hpc_results/e49_tofuh1.json",
+    "../hpc_results/e49_tofuh2.json",
+    "../hpc_results/e49_tofuh3.json"
+  ],
+  "ref": "token/projected_measured MI",
+  "tasks": {
+    "unseen": {
+      "per_replication": [
+        {
+          "n_pos": 1250,
+          "n_neg": 1300,
+          "token/projected_measured MI": 0.916092923076923,
+          "baseline/lora_ensemble MI": 0.8510756923076923
+        },
+        {
+          "n_pos": 1250,
+          "n_neg": 1300,
+          "token/projected_measured MI": 0.9263575384615385,
+          "baseline/lora_ensemble MI": 0.8428473846153847
+        },
+        {
+          "n_pos": 1250,
+          "n_neg": 1300,
+          "token/projected_measured MI": 0.9321224615384616,
+          "baseline/lora_ensemble MI": 0.8470695384615384
+        }
+      ],
+      "gaps": {
+        "baseline/lora_ensemble MI": {
+          "mean": 0.07786010256410254,
+          "ci95": [
+            0.07012794460647101,
+            0.08653335514850002
+          ],
+          "p_le_0": 0.0
+        }
+      }
+    }
+  }
+}

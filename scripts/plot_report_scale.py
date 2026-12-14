@@ -1,7 +1,7 @@
 """Report figure: AUROC against model size, both regimes.
 
 (a) TOFU (undertrained), unseen; (b) biographies (well fit), unseen;
-(c) biographies, wrong answers. Within-entropy AUROC, mean of 3 corpora,
+(c) biographies, wrong answers. Plain AUROC, mean of 3 corpora,
 as in the report's Tables tab:tofu and tab:bio (EXPERIMENTS.md E38, E39,
 E45, E48, E50). SmolLM2 sizes are joined; the two Qwen models are drawn as
 separate open markers, since a second family is not a point on the same
@@ -23,22 +23,23 @@ SMOL = [135e6, 360e6, 1.7e9]
 QWEN = {"Qwen2.5-0.5B": (494e6, "s"), "Qwen3-0.6B": (596e6, "^")}
 
 # method -> (SmolLM2 values at SMOL, {qwen: value}); None = not run
-DATA = {  # within-entropy AUROC, bins weighted by pairs (scripts/report_tables_within.py, Figure 1)
+DATA = {  # plain AUROC, mean of 3 replications (scripts/report_tables_within.py with n_bins=1, Figure 1)
     "(a) TOFU, unseen (undertrained)": {
         # 135M: 3 epochs, 48 members (equal cost); 360M: 3 epochs, 16 members (E55);
         # 1.7B / Qwen: 2 epochs, 16 members
-        "post": ([0.932, 0.924, 0.895], {"Qwen2.5-0.5B": 0.904, "Qwen3-0.6B": 0.902}),
-        "ens": ([0.817, 0.826, 0.713], {"Qwen2.5-0.5B": 0.729, "Qwen3-0.6B": 0.727}),
+        "post": ([0.925, 0.942, 0.916], {"Qwen2.5-0.5B": 0.925, "Qwen3-0.6B": 0.923}),
+        "ens": ([0.847, 0.880, 0.773], {"Qwen2.5-0.5B": 0.823, "Qwen3-0.6B": 0.815}),
+        "map": ([0.748, 0.766, 0.735], {"Qwen2.5-0.5B": 0.773, "Qwen3-0.6B": 0.766}),
     },
     "(b) biographies, unseen (well fit)": {
-        "post": ([0.737, 0.770, 0.785], {"Qwen2.5-0.5B": 0.646, "Qwen3-0.6B": 0.670}),
-        "ens": ([0.826, 0.857, 0.929], {"Qwen2.5-0.5B": 0.678, "Qwen3-0.6B": 0.716}),
-        "map": ([0.562, 0.575, 0.665], {"Qwen2.5-0.5B": 0.573, "Qwen3-0.6B": 0.580}),
+        "post": ([0.844, 0.899, 0.930], {"Qwen2.5-0.5B": 0.744, "Qwen3-0.6B": 0.753}),
+        "ens": ([0.903, 0.944, 0.975], {"Qwen2.5-0.5B": 0.755, "Qwen3-0.6B": 0.784}),
+        "map": ([0.786, 0.848, 0.903], {"Qwen2.5-0.5B": 0.711, "Qwen3-0.6B": 0.708}),
     },
     "(c) biographies, wrong answers": {
-        "post": ([0.730, 0.752, 0.747], {"Qwen2.5-0.5B": 0.650, "Qwen3-0.6B": 0.648}),
-        "ens": ([0.681, 0.720, 0.669], {"Qwen2.5-0.5B": 0.583, "Qwen3-0.6B": 0.588}),
-        "map": ([0.688, 0.670, 0.743], {"Qwen2.5-0.5B": 0.656, "Qwen3-0.6B": 0.656}),
+        "post": ([0.879, 0.917, 0.941], {"Qwen2.5-0.5B": 0.826, "Qwen3-0.6B": 0.805}),
+        "ens": ([0.801, 0.829, 0.783], {"Qwen2.5-0.5B": 0.731, "Qwen3-0.6B": 0.712}),
+        "map": ([0.864, 0.900, 0.940], {"Qwen2.5-0.5B": 0.827, "Qwen3-0.6B": 0.808}),
     },
 }
 STYLE = {"post": dict(ls="-", lw=2), "ens": dict(ls="-", lw=2), "map": dict(ls="--", lw=1.2)}
@@ -66,11 +67,11 @@ def main():
         ax.set_xlim(100e6, 2.3e9)
         ax.set_title(title, fontsize=8.5)
         ax.set_xlabel("parameters")
-        ax.set_ylim(0.5, 1.0)
+        ax.set_ylim(0.65, 1.0)
         ax.spines[["top", "right"]].set_visible(False)
         ax.grid(axis="y", alpha=0.3)
-    axes[0].set_ylabel("AUROC (within entropy)")
-    axes[0].annotate("48 members,\n3 epochs", (135e6, 0.813), xytext=(4, -22), textcoords="offset points",
+    axes[0].set_ylabel("AUROC")
+    axes[0].annotate("48 members,\n3 epochs", (135e6, 0.847), xytext=(4, -24), textcoords="offset points",
                      fontsize=6.5, color="#666666")
 
     handles = [Line2D([], [], color=C[m], marker="o", ms=4, **STYLE[m], label=LABEL[m]) for m in ("post", "ens", "map")]

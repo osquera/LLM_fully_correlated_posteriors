@@ -2348,6 +2348,16 @@ reproduced the stored E51 summary exactly under size weighting first.
   on the cluster, now in hpc_results): projection + alpha 9108 / 9641 /
   10359 s, i.e. ~102 / ~94 fine-tunes against the budget elements' timing
   runs (89 / 103 s); replication 3 gets its cost once element 135 runs.
+  2026-12-14: E55 COMPLETE. 30764603[131-132] (Qwen3 r3 at 5 / 8 epochs)
+  and 30746821[135] (Qwen3 r3 budget) all successful (3.5-3.8 h each).
+  Qwen3 at 2 epochs, 3 replications (pair-weighted): posterior 0.902,
+  ensemble ceiling 0.728, MAP 0.680; full posterior 102 / 94 / 116
+  fine-tunes (mean 104). Budget (cost / AUROC): K16 1.7 / 0.751, K64 9.6 /
+  0.785, K128 15.6 / 0.820, K256 25.6 / 0.867, K512 44.2 / 0.887 (0.015
+  below the full posterior at 0.42 of its cost). 20 epochs: posterior 0.963,
+  ensemble 0.941. K = 16 across Qwen2.5 / Qwen3 / 1.7B: 0.757 / 0.751 /
+  0.755 against ensemble ceilings 0.71-0.73. All caption ranges unchanged;
+  "preliminary" notes removed from report.tex and draft_results/results.tex.
   TOFU, replications 1-3, SmolLM2-360M,
   SmolLM2-1.7B, Qwen2.5-0.5B, each at its undertrained epoch E0 (1.7B and
   Qwen2.5: 2, from E48 / E50; 360M: chosen by 55a, largest epoch with

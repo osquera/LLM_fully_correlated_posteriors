@@ -362,7 +362,13 @@ $K=64$--$128$ (6--10 fine-tunes), at Qwen and 1.7B already at $K=16$
 posterior for about half its cost. (c) The same at 20 epochs, when the
 model is fit: both are near ceiling, and the posterior costs only
 $\sim$6--9 fine-tunes, since a 20-epoch fine-tune is $\sim$10$\times$
-longer while the posterior's own run time stays about the same. Lines are
+longer while the posterior's own run time stays about the same. Compute is GPU time in units of one LoRA fine-tune of the same
+model on the same data for the same number of epochs, timed on the same
+node: an $m$-member ensemble costs $m$, the MAP's confidence 1, and the
+posterior the time of its sketch precompute, projection sweeps and
+$\alpha$ search; this excludes the MAP fine-tune the posterior starts
+from (add 1). Model loading and scoring are not counted for any method.
+Lines are
 means over the replications present, bands their range.}
 \label{fig:tofu}
 \end{figure}

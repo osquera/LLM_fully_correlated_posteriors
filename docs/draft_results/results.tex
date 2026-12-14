@@ -54,7 +54,13 @@ compute in fine-tunes: LoRA ensembles of 2--16 members (48 on
 SmolLM2-135M), the full posterior (star, with its cost in fine-tunes), the
 posterior on a budget with a fixed sketch of $K$ rows per batch (open
 squares) and the fine-tuned model's own confidence at one fine-tune. (c)
-The same at 20 epochs, when the model is well fit. Lines are means over
+The same at 20 epochs, when the model is well fit. Compute is GPU time in units of one LoRA fine-tune of the same
+model on the same data for the same number of epochs, timed on the same
+node: an $m$-member ensemble costs $m$, the MAP's confidence 1, and the
+posterior the time of its sketch precompute, projection sweeps and
+$\alpha$ search; this excludes the MAP fine-tune the posterior starts
+from (add 1). Model loading and scoring are not counted for any method.
+Lines are means over
 the replications present, bands their range; panels marked ``running''
 are incomplete.}
 \label{fig:tofu}

@@ -806,15 +806,9 @@ replications, bands their range.}
 \begin{figure}[h]
 \centering
 \includegraphics[width=\textwidth]{fig_scatter.pdf}
-\caption{TOFU, the fine-tuned model's predictive entropy against the
-posterior's MI for every probe, Qwen2.5-0.5B, replication 3 (unseen
-task). (a) Undertrained (2 epochs): the two groups overlap in entropy, as
-the model is unsure about many trained facts too, but at the same entropy
-the never-trained facts get a higher MI; the posterior's AUROC is 0.93
-against 0.78 for the model's own confidence. (b) Well fit (20 epochs): the
-trained facts have become near-certain, so entropy alone separates the
-groups and both reach 1.00; MI follows entropy closely. Both axes are
-logarithmic.}
+\caption{Entropy of the fine-tuned model against the posterior's MI per
+question (TOFU, Qwen2.5-0.5B). (a) Undertrained: at equal entropy, unseen
+questions get a higher MI. (b) Well fit: entropy alone separates them.}
 \label{fig:scatter}
 \end{figure}
 

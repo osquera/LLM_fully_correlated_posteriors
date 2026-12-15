@@ -2251,6 +2251,24 @@ membership score on the answer, one pass) scores 0.956 on unseen, above
 the posterior's 0.916. Not yet in the report; check the other models, and
 whether it falls under the E51 paraphrase test like question NLL.
 
+## E57 Answer wording: does a score track the fact or the trained text? (submitted 2026-12-15)
+
+Question: E56 found the MAP's NLL of the reference answer at 0.956 on TOFU
+unseen (135M r1), above the posterior. Is that membership of the exact
+answer text? And how much of every score's unseen AUROC (the posterior is
+constrained on exactly the trained answer tokens) survives a new answer
+wording? Superset of E56 (`57_answer_wording.lsf`), per model at E0:
+regenerated posterior + 8 members; dumps on (A) `paraphrase.json`
+(`make_tofu_paraphrase.py`: corpus probes with an official TOFU paraphrase,
+forget10_perturbed + retain_perturbed; 511 / 541 / 511 pairs on tofuh1-3,
+~260 untrained and ~250 trained each, in the original and the paraphrased
+answer) and (B) the MAP's own greedy answers (`generate_answers.py`, wrong =
+ROUGE-L recall < 0.5, independent of the MAP's argmax on the reference).
+Tasks (`token_scoring.py`): unseen in original / paraphrased wording;
+wording only, trained and untrained (control: GPT-4 paraphrases are less
+predictable text in themselves, smoke test answer NLL 0.75 on untrained
+pairs alone); unseen and wrong on own answers. Replication 1 first.
+
 ## Pending
 
 - **E55 Figure 1 at other model sizes** (`55a_tofu_360m_epoch.lsf` then

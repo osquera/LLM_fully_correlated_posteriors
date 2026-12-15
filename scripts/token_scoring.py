@@ -102,9 +102,81 @@ def analyse(path: Path, tok_name: str):
     return res
 
 
+def probe_scores(t) -> dict[str, np.ndarray]:
+    """Per-probe means over every answer token (the report's pooling)."""
+    probe = t["probe"].numpy()
+    n, keep = len(t["freq"]), np.ones(len(probe), dtype=bool)
+    raw = {"MAP 1-conf": 1 - t["map_conf"].numpy(), "MAP entropy": t["map_entropy"].numpy(),
+           "MAP NLL": t["map_nll"].numpy()}
+    ens = ENS8 if ENS8 in t["mi"] else "baseline/lora_ensemble"
+    for k, lab in ((POST, "posterior MI"), (ens, "ensemble (8) MI")):
+        if k in t["mi"]:
+            raw[lab] = t["mi"][k].float().numpy()
+    return {k: pool(v, probe, keep, n) for k, v in raw.items()}
+
+
+def analyse_e57(path: Path, probes: list[dict], kind: str):
+    """E57 tasks on a paraphrase (kind 'para') or generated-answer ('gen') probe set."""
+    t = torch.load(path, weights_only=False)
+    sc = probe_scores(t)
+    freq = np.array([q["freq"] for q in probes])
+    assert len(freq) == len(t["freq"]) and (freq == t["freq"].numpy()).all(), "probe file does not match the dump"
+    seen = freq >= 1
+    if kind == "para":
+        orig = np.array([q["wording"] == "orig" for q in probes])
+        tasks = {"unseen, orig wording": (orig & ~seen, orig & seen),
+                 "unseen, para wording": (~orig & ~seen, ~orig & seen),
+                 "wording only (trained: para vs orig)": (~orig & seen, orig & seen),
+                 "wording only (untrained: para vs orig)": (~orig & ~seen, orig & ~seen)}
+    else:
+        right = np.array([q["rougeL_recall"] >= 0.5 for q in probes])
+        tasks = {"unseen, own answer": (~seen, seen),
+                 "wrong (ROUGE-L < 0.5), own answer": (seen & ~right, seen & right)}
+    res = {"n_pos": {k: int(p.sum()) for k, (p, _) in tasks.items()},
+           "n_neg": {k: int(q.sum()) for k, (_, q) in tasks.items()}, "auroc": {}}
+    for task, (pos, neg) in tasks.items():
+        res["auroc"][task] = {k: auroc(v[pos], v[neg]) if pos.sum() and neg.sum() else None for k, v in sc.items()}
+    if kind == "para":  # mean shift of each score from the trained wording to the paraphrase
+        res["trained_shift"] = {k: float(np.nanmean(v[~orig & seen]) - np.nanmean(v[orig & seen])) for k, v in sc.items()}
+    else:
+        res["rougeL_trained_acc"] = float(right[seen].mean())
+    return res
+
+
+def print_e57(label: str, r: dict):
+    print(f"\n== {label}")
+    for task, row in r["auroc"].items():
+        print(f"   {task:42s} ({r['n_pos'][task]} vs {r['n_neg'][task]})")
+        print("     " + "  ".join(f"{k} {v:.3f}" for k, v in row.items() if v is not None))
+    if "rougeL_trained_acc" in r:
+        print(f"   MAP ROUGE-L accuracy on trained probes: {r['rougeL_trained_acc']:.3f}")
+
+
+def analyse_e56(f, hf, d, pref, s, label, out):
+    r = analyse(f, hf)
+    ref = d / f"{pref}{s}.json"  # the report's AUROC, to check the 'all' pooling
+    if ref.exists():
+        rt = json.loads(ref.read_text())["report"]["tasks"]
+        r["check"] = {k: [r["auroc"]["unseen"][lab]["all"], rt["unseen"][k]["raw"]]
+                      for k, lab in (("MAP 1-conf", "MAP 1-conf"), (f"{POST} MI", "posterior MI"))
+                      if lab in r["auroc"]["unseen"] and k in rt["unseen"]}
+    out[f"{label} rep {s}"] = r
+    print(f"\n== {label}, replication {s}: {r['n_tokens']} answer tokens; share novel "
+          f"{r['share']['novel']:.2f}, content {r['share']['content']:.2f}; positives "
+          + ", ".join(f"{k} {v}" for k, v in r["n_pos"].items()))
+    if "check" in r:
+        print("   check (all tokens vs report):", {k: [round(x, 4) for x in v] for k, v in r["check"].items()})
+    for task in r["auroc"]:
+        print(f"   {task:14s}" + "".join(f"{p:>9s}" for p in POOLS))
+        for name, row in r["auroc"][task].items():
+            print(f"     {name:16s}" + "".join(f"{row[p]:9.3f}" if row[p] is not None else f"{'-':>9s}"
+                                           for p in POOLS))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default="hpc_results")
+    ap.add_argument("--data", default="data", help="holds tofuh<s>/paraphrase.json (E57)")
     ap.add_argument("--out", default=None, help="JSON with every AUROC (default <dir>/token_scoring.json)")
     args = ap.parse_args()
     d = Path(args.dir)
@@ -112,26 +184,15 @@ def main():
     for pref, (label, hf) in MODELS.items():
         for s in (1, 2, 3):
             f = d / f"tokens_{pref}{s}.pt"
-            if not f.exists():
-                continue
-            r = analyse(f, hf)
-            ref = d / f"{pref}{s}.json"  # the report's AUROC, to check the 'all' pooling
-            if ref.exists():
-                rt = json.loads(ref.read_text())["report"]["tasks"]
-                r["check"] = {k: [r["auroc"]["unseen"][lab]["all"], rt["unseen"][k]["raw"]]
-                              for k, lab in (("MAP 1-conf", "MAP 1-conf"), (f"{POST} MI", "posterior MI"))
-                              if lab in r["auroc"]["unseen"] and k in rt["unseen"]}
-            out[f"{label} rep {s}"] = r
-            print(f"\n== {label}, replication {s}: {r['n_tokens']} answer tokens; share novel "
-                  f"{r['share']['novel']:.2f}, content {r['share']['content']:.2f}; positives "
-                  + ", ".join(f"{k} {v}" for k, v in r["n_pos"].items()))
-            if "check" in r:
-                print("   check (all tokens vs report):", {k: [round(x, 4) for x in v] for k, v in r["check"].items()})
-            for task in r["auroc"]:
-                print(f"   {task:14s}" + "".join(f"{p:>9s}" for p in POOLS))
-                for name, row in r["auroc"][task].items():
-                    print(f"     {name:16s}" + "".join(f"{row[p]:9.3f}" if row[p] is not None else f"{'-':>9s}"
-                                                   for p in POOLS))
+            if f.exists():
+                analyse_e56(f, hf, d, pref, s, label, out)
+            for kind, probe_file in (("para", Path(args.data) / f"tofuh{s}" / "paraphrase.json"),
+                                     ("gen", d / f"generated_{pref}{s}.json")):
+                f = d / f"tokens_{kind}_{pref}{s}.pt"
+                if f.exists() and probe_file.exists():
+                    r = analyse_e57(f, json.loads(probe_file.read_text())["probes"], kind)
+                    out[f"{label} rep {s} {kind}"] = r
+                    print_e57(f"{label}, replication {s}, {'paraphrased answers' if kind == 'para' else 'own answers'}", r)
     if not out:
         print(f"no tokens_*.pt in {d}")
         return

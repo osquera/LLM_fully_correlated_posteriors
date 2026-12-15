@@ -1,0 +1,98 @@
+#!/bin/sh
+# E57: does answer NLL (or any score) track the fact or the trained text?
+# A superset of E56 at each TOFU model's undertrained epoch E0: regenerate the
+# deleted E0 posterior (seed 0, sketch 192, 5 sweeps) and 8 members (seeds
+# 1-8) once, then per-answer-token dumps (evaluate_bio.py --token-only) of
+#   tokens_<tag>.pt       the corpus probes (E56; skipped if it exists)
+#   tokens_para_<tag>.pt  data/tofuh<s>/paraphrase.json: each probe with an
+#                         official TOFU paraphrase, in the original and the
+#                         paraphrased answer wording (make_tofu_paraphrase.py)
+#   tokens_gen_<tag>.pt   the MAP's own greedy answers (generate_answers.py ->
+#                         figures/generated_<tag>.json, with ROUGE-L recall)
+# and delete the samples again (KEEP=1 keeps them). Analysis, locally:
+# scripts/token_scoring.py.
+# paraphrase.json needs the TOFU perturbed configs: build it on the login
+# node (internet) before submitting:
+#   for s in 1 2 3; do uv run python scripts/make_tofu_paraphrase.py \
+#       data/tofuh$s/corpus.json data/tofuh$s/paraphrase.json; done
+# Elements: i = 1..15, model = (i-1)/3 (135M, 360M, Qwen2.5, Qwen3, 1.7B),
+# replication = (i-1)%3 + 1. Replication 1 first, wall time per size:
+#   bsub -W 3:00 -J "pb_e57a[1]" < scripts/hpc/57_answer_wording.lsf
+#   bsub -W 5:00 -J "pb_e57b[4,7,10]" < scripts/hpc/57_answer_wording.lsf
+#   bsub -W 10:00 -J "pb_e57c[13]" < scripts/hpc/57_answer_wording.lsf
+#BSUB -J "pb_e57[1-15]"
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=48GB]"
+#BSUB -W 10:00
+#BSUB -o logs/%J_%I_e57.out
+#BSUB -e logs/%J_%I_e57.err
+
+. scripts/hpc/env.sh
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+i=$LSB_JOBINDEX
+mi=$(( (i - 1) / 3 ))
+s=$(( (i - 1) % 3 + 1 ))
+LORA="--lora-targets q_proj v_proj gate_proj up_proj down_proj"
+case $mi in
+    0) MODEL=HuggingFaceTB/SmolLM2-135M; tag=tofuh_n48_eval$s; E=3; adapter=checkpoints/tofuh${s}_ep3_lora
+       POST="--sketch 192" ;;
+    1) MODEL=HuggingFaceTB/SmolLM2-360M; tag=tofuh360_eval$s; E=3; adapter=checkpoints/tofuh360_${s}_ep3_lora
+       POST="--sketch 192" ;;
+    2) MODEL=Qwen/Qwen2.5-0.5B; tag=tofuh_qw25_eval$s; E=2; adapter=checkpoints/tofuh_qw25_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+    3) MODEL=Qwen/Qwen3-0.6B; tag=tofuh_qw3_eval$s; E=2; adapter=checkpoints/tofuh_qw3_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+    4) MODEL=HuggingFaceTB/SmolLM2-1.7B; tag=tofuh1p7_eval$s; E=2; adapter=checkpoints/tofuh1p7_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+esac
+corpus=data/tofuh$s/corpus.json
+para=data/tofuh$s/paraphrase.json
+gen=figures/generated_$tag.json
+outs="figures/tokens_$tag.pt figures/tokens_para_$tag.pt figures/tokens_gen_$tag.pt"
+done_all=1; for o in $outs; do [ -f "$o" ] || done_all=0; done
+[ "$done_all" = 1 ] && { echo "all dumps exist"; exit 0; }
+for f in "$adapter/run.json" "$corpus" "$para"; do [ -e "$f" ] || { echo "MISSING $f"; exit 1; }; done
+post=samples/posterior_tok_$tag.pt
+ens=samples/baselines_tok_$tag.pt
+echo "=== $MODEL, replication $s, $E epochs ==="
+
+# the model's own answers first: needs only the MAP
+[ -f "$gen" ] || uv run python scripts/generate_answers.py --corpus "$corpus" \
+    --base-model "$MODEL" --adapter "$adapter" --out "$gen"
+
+[ -f "$post" ] || uv run python scripts/sample_posterior.py --base-model "$MODEL" \
+    --loss-mode token --projector iterative --dataset "$corpus" --split train \
+    --n-train 100000 --max-length 128 --proj-batch-size 16 \
+    --n-samples 8 --n-iterations 5 --tol 0 --alpha-tol 0.01 --seed 0 \
+    --adapter "$adapter" --out "$post" $POST
+members=""
+for m in 1 2 3 4 5 6 7 8; do
+    o=${adapter}_ens$m
+    [ -f "$o/run.json" ] || uv run python scripts/finetune_lora.py --model "$MODEL" \
+        --dataset "$corpus" --split train --max-length 128 --batch-size 16 --epochs "$E" \
+        --lr 1e-3 $LORA --seed "$m" --out "$o"
+    members="$members $o"
+done
+[ -f "$ens" ] || uv run python scripts/build_baseline_samples.py --base-model "$MODEL" \
+    --adapter "$adapter" --members $members --like "$post" --dropconnect-p --out "$ens"
+
+dump() {  # probe file, output
+    [ -f "$2" ] || uv run python scripts/evaluate_bio.py --corpus "$1" \
+        --base-model "$MODEL" --adapter "$adapter" --max-length 128 --correct-frac 0.8 \
+        --samples "$post" "$ens" --methods token/projected_measured baseline/lora_ensemble \
+        --token-out "$2" --token-only
+}
+dump "$corpus" "figures/tokens_$tag.pt"
+dump "$para" "figures/tokens_para_$tag.pt"
+dump "$gen" "figures/tokens_gen_$tag.pt"
+cp "samples/posterior_tok_$tag.json" figures/ 2>/dev/null || true
+
+done_all=1; for o in $outs; do [ -f "$o" ] || done_all=0; done
+if [ "$done_all" = 1 ] && [ "${KEEP:-0}" != 1 ]; then
+    rm -f "$post" "$ens"
+    for m in 1 2 3 4 5 6 7 8; do rm -rf "${adapter}_ens$m"; done
+fi

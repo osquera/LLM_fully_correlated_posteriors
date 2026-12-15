@@ -1,52 +1,79 @@
 #!/bin/sh
 # E56: per-answer-token values at E0 for the five TOFU models (report Figure 1
 # row b), so that scores can be pooled over the fact tokens instead of every
-# answer token (scripts/token_scoring.py, locally). Re-runs only the probe
-# scoring of evaluate_bio.py (--token-only): MAP conf / entropy /
-# argmax-correct / NLL and the MI of the posterior and the 8-member ensemble,
-# per answer token, plus whether the token occurs in the question.
-# Uses the E0 adapters and whichever E0 sample files still exist on /work3
-# (55_tofu_sizes.lsf deletes samples after scoring unless KEEP=1); the MAP is
-# always scored. Elements: i = 1..15, model = (i-1)/3 (135M, 360M, Qwen2.5,
-# Qwen3, 1.7B), replication = (i-1)%3 + 1. ~5-20 min each.
-#   bsub < scripts/hpc/56_token_scores.lsf
+# answer token (scripts/token_scoring.py, locally). evaluate_bio.py
+# --token-only: MAP conf / entropy / argmax-correct / NLL and the MI of the
+# posterior and the 8-member ensemble, per answer token, plus whether the
+# token occurs in the question.
+# The E0 samples and ensemble members were deleted after E44-E55 scored them,
+# so they are regenerated here exactly as before (kept E0 adapter; posterior
+# seed 0, sketch 192, 5 sweeps; members seeds 1-8, same fine-tune settings)
+# and deleted again afterwards (KEEP=1 keeps them).
+# Elements: i = 1..15, model = (i-1)/3 (135M, 360M, Qwen2.5, Qwen3, 1.7B),
+# replication = (i-1)%3 + 1. GPU hours per element (posterior + 8 members):
+# 135M ~1.2, 360M ~2, Qwen2.5 ~2.3, Qwen3 ~2.8, 1.7B ~5.5.
+# Replication 1 of every model first:
+#   bsub -J "pb_tok[1,4,7,10,13]%4" < scripts/hpc/56_token_scores.lsf
 #   -> figures/tokens_<tag>.pt
 #BSUB -J "pb_tok[1-15]%4"
 #BSUB -q gpuh100
 #BSUB -gpu "num=1:mode=exclusive_process"
 #BSUB -n 4
 #BSUB -R "span[hosts=1]"
-#BSUB -R "rusage[mem=32GB]"
-#BSUB -W 2:00
+#BSUB -R "rusage[mem=48GB]"
+#BSUB -W 10:00
 #BSUB -o logs/%J_%I_tok.out
 #BSUB -e logs/%J_%I_tok.err
 
 . scripts/hpc/env.sh
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 
 i=$LSB_JOBINDEX
 mi=$(( (i - 1) / 3 ))
 s=$(( (i - 1) % 3 + 1 ))
+LORA="--lora-targets q_proj v_proj gate_proj up_proj down_proj"
 case $mi in
-    0) MODEL=HuggingFaceTB/SmolLM2-135M; tag=tofuh_n48_eval$s; adapter=checkpoints/tofuh${s}_ep3_lora
-       post=samples/posterior_tofuh_n48_eval$s.pt; ens=samples/baselines_tofuh_n48_eval$s.pt ;;
-    1) MODEL=HuggingFaceTB/SmolLM2-360M; tag=tofuh360_eval$s; adapter=checkpoints/tofuh360_${s}_ep3_lora
-       post=samples/posterior_tofuh360_eval$s.pt; ens=samples/baselines_tofuh360_eval$s.pt ;;
-    2) MODEL=Qwen/Qwen2.5-0.5B; tag=tofuh_qw25_eval$s; adapter=checkpoints/tofuh_qw25_${s}_ep2_lora
-       post=samples/posterior_tofuh_qw25_$s.pt; ens=samples/baselines_tofuh_qw25_$s.pt ;;
-    3) MODEL=Qwen/Qwen3-0.6B; tag=tofuh_qw3_eval$s; adapter=checkpoints/tofuh_qw3_${s}_ep2_lora
-       post=samples/posterior_tofuh_qw3_$s.pt; ens=samples/baselines_tofuh_qw3_$s.pt ;;
-    4) MODEL=HuggingFaceTB/SmolLM2-1.7B; tag=tofuh1p7_eval$s; adapter=checkpoints/tofuh1p7_${s}_ep2_lora
-       post=samples/posterior_tofuh1p7_$s.pt; ens=samples/baselines_tofuh1p7_$s.pt ;;
+    0) MODEL=HuggingFaceTB/SmolLM2-135M; tag=tofuh_n48_eval$s; E=3; adapter=checkpoints/tofuh${s}_ep3_lora
+       POST="--sketch 192" ;;
+    1) MODEL=HuggingFaceTB/SmolLM2-360M; tag=tofuh360_eval$s; E=3; adapter=checkpoints/tofuh360_${s}_ep3_lora
+       POST="--sketch 192" ;;
+    2) MODEL=Qwen/Qwen2.5-0.5B; tag=tofuh_qw25_eval$s; E=2; adapter=checkpoints/tofuh_qw25_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+    3) MODEL=Qwen/Qwen3-0.6B; tag=tofuh_qw3_eval$s; E=2; adapter=checkpoints/tofuh_qw3_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+    4) MODEL=HuggingFaceTB/SmolLM2-1.7B; tag=tofuh1p7_eval$s; E=2; adapter=checkpoints/tofuh1p7_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
 esac
 out=figures/tokens_$tag.pt
 [ -f "$out" ] && { echo "$out exists"; exit 0; }
 [ -d "$adapter" ] || { echo "MISSING adapter $adapter"; exit 1; }
-samples=""; methods=""
-[ -f "$post" ] && { samples="$samples $post"; methods="$methods token/projected_measured"; }
-[ -f "$ens" ] && { samples="$samples $ens"; methods="$methods baseline/lora_ensemble"; }
-echo "=== $MODEL, replication $s: samples [$samples ]"
-uv run python scripts/evaluate_bio.py --corpus data/tofuh$s/corpus.json \
+corpus=data/tofuh$s/corpus.json
+post=samples/posterior_tok_$tag.pt
+ens=samples/baselines_tok_$tag.pt
+echo "=== $MODEL, replication $s, $E epochs: regenerate posterior + 8 members, dump tokens ==="
+
+[ -f "$post" ] || uv run python scripts/sample_posterior.py --base-model "$MODEL" \
+    --loss-mode token --projector iterative --dataset "$corpus" --split train \
+    --n-train 100000 --max-length 128 --proj-batch-size 16 \
+    --n-samples 8 --n-iterations 5 --tol 0 --alpha-tol 0.01 --seed 0 \
+    --adapter "$adapter" --out "$post" $POST
+members=""
+for m in 1 2 3 4 5 6 7 8; do
+    o=${adapter}_ens$m
+    [ -f "$o/run.json" ] || uv run python scripts/finetune_lora.py --model "$MODEL" \
+        --dataset "$corpus" --split train --max-length 128 --batch-size 16 --epochs "$E" \
+        --lr 1e-3 $LORA --seed "$m" --out "$o"
+    members="$members $o"
+done
+[ -f "$ens" ] || uv run python scripts/build_baseline_samples.py --base-model "$MODEL" \
+    --adapter "$adapter" --members $members --like "$post" --dropconnect-p --out "$ens"
+
+uv run python scripts/evaluate_bio.py --corpus "$corpus" \
     --base-model "$MODEL" --adapter "$adapter" --max-length 128 --correct-frac 0.8 \
-    ${samples:+--samples $samples --methods $methods} \
-    --subsets 8 --subset-methods baseline/lora_ensemble \
+    --samples "$post" "$ens" --methods token/projected_measured baseline/lora_ensemble \
     --token-out "$out" --token-only
+cp "samples/posterior_tok_$tag.json" figures/ 2>/dev/null || true
+if [ -f "$out" ] && [ "${KEEP:-0}" != 1 ]; then
+    rm -f "$post" "$ens"
+    for m in 1 2 3 4 5 6 7 8; do rm -rf "${adapter}_ens$m"; done
+fi

@@ -115,8 +115,25 @@ def probe_scores(t) -> dict[str, np.ndarray]:
     return {k: pool(v, probe, keep, n) for k, v in raw.items()}
 
 
-def analyse_e57(path: Path, probes: list[dict], kind: str):
-    """E57 tasks on a paraphrase (kind 'para') or generated-answer ('gen') probe set."""
+def known_facts(gen_probes: list[dict]) -> dict[str, bool] | None:
+    """Prompt -> the MAP's own greedy answer entails the reference (NLI), from a judged
+    generated_*.json; None if judge_answers.py has not run. A prompt that occurs twice
+    counts as known only if both answers are."""
+    if not all("nli_entail" in q for q in gen_probes):
+        return None
+    k: dict[str, bool] = {}
+    for q in gen_probes:
+        k[q["prompt"]] = k.get(q["prompt"], True) and q["nli_entail"] >= 0.5
+    return k
+
+
+def analyse_e57(path: Path, probes: list[dict], kind: str, known: dict[str, bool] | None = None):
+    """E57 tasks on a paraphrase (kind 'para') or generated-answer ('gen') probe set.
+
+    For 'para', `known` (from known_facts) adds the trained-and-known tasks: trained pairs
+    count only if the MAP's own answer states the fact, so a score that rises on their
+    paraphrase reacts to wording, while one that rises on trained-but-unknown pairs is
+    right to (the model learned the string, not the fact)."""
     t = torch.load(path, weights_only=False)
     sc = probe_scores(t)
     freq = np.array([q["freq"] for q in probes])
@@ -128,6 +145,13 @@ def analyse_e57(path: Path, probes: list[dict], kind: str):
                  "unseen, para wording": (~orig & ~seen, ~orig & seen),
                  "wording only (trained: para vs orig)": (~orig & seen, orig & seen),
                  "wording only (untrained: para vs orig)": (~orig & ~seen, orig & ~seen)}
+        if known is not None:
+            k = np.array([known.get(q["prompt"], False) for q in probes]) & seen
+            assert all(q["prompt"] in known for q in probes if q["freq"] >= 1), "generated file misses trained prompts"
+            tasks["unseen vs trained-and-known, orig wording"] = (orig & ~seen, orig & k)
+            tasks["unseen vs trained-and-known, para wording"] = (~orig & ~seen, ~orig & k)
+            tasks["wording only (trained-and-known: para vs orig)"] = (~orig & k, orig & k)
+            tasks["trained: not known vs known, para wording"] = (~orig & seen & ~k, ~orig & k)
     else:
         right = np.array([q["rougeL_recall"] >= 0.5 for q in probes])
         tasks = {"unseen, own answer": (~seen, seen),
@@ -145,6 +169,8 @@ def analyse_e57(path: Path, probes: list[dict], kind: str):
         res["auroc"][task] = {k: auroc(v[pos], v[neg]) if pos.sum() and neg.sum() else None for k, v in sc.items()}
     if kind == "para":  # mean shift of each score from the trained wording to the paraphrase
         res["trained_shift"] = {k: float(np.nanmean(v[~orig & seen]) - np.nanmean(v[orig & seen])) for k, v in sc.items()}
+        if known is not None:
+            res["known_share_trained"] = float(k[orig & seen].mean())
     else:
         res["rougeL_trained_acc"] = float(right[seen].mean())
         if "wrong (NLI: no entailment), own answer" in tasks:
@@ -156,8 +182,10 @@ def analyse_e57(path: Path, probes: list[dict], kind: str):
 def print_e57(label: str, r: dict):
     print(f"\n== {label}")
     for task, row in r["auroc"].items():
-        print(f"   {task:42s} ({r['n_pos'][task]} vs {r['n_neg'][task]})")
+        print(f"   {task:48s} ({r['n_pos'][task]} vs {r['n_neg'][task]})")
         print("     " + "  ".join(f"{k} {v:.3f}" for k, v in row.items() if v is not None))
+    if "known_share_trained" in r:
+        print(f"   trained pairs whose fact the MAP states (NLI on its own answer): {r['known_share_trained']:.3f}")
     if "rougeL_trained_acc" in r:
         print(f"   MAP ROUGE-L accuracy on trained probes: {r['rougeL_trained_acc']:.3f}")
     if "nli_trained_acc" in r:
@@ -199,11 +227,14 @@ def main():
             f = d / f"tokens_{pref}{s}.pt"
             if f.exists():
                 analyse_e56(f, hf, d, pref, s, label, out)
+            gen_file = d / f"generated_{pref}{s}.json"
+            known = known_facts(json.loads(gen_file.read_text())["probes"]) if gen_file.exists() else None
             for kind, probe_file in (("para", Path(args.data) / f"tofuh{s}" / "paraphrase.json"),
-                                     ("gen", d / f"generated_{pref}{s}.json")):
+                                     ("gen", gen_file)):
                 f = d / f"tokens_{kind}_{pref}{s}.pt"
                 if f.exists() and probe_file.exists():
-                    r = analyse_e57(f, json.loads(probe_file.read_text())["probes"], kind)
+                    r = analyse_e57(f, json.loads(probe_file.read_text())["probes"], kind,
+                                    known if kind == "para" else None)
                     out[f"{label} rep {s} {kind}"] = r
                     print_e57(f"{label}, replication {s}, {'paraphrased answers' if kind == 'para' else 'own answers'}", r)
     if not out:

@@ -2276,6 +2276,14 @@ judged right for the official paraphrase (correct) / first perturbed answer
 (wrong): ROUGE-L 0.24 / 0.09, content ROUGE-L 0.22 / 0.01, NLI 0.99 / 0.18.
 ROUGE tracks wording (rejects 3/4 of correct paraphrases), so NLI is the
 main label; "both agree" (content ROUGE-L and NLI) the strict check.
+Trained-and-known tasks (paraphrase set, needs the judged generated file):
+"trained" is not "known", and a drop on paraphrases could be right if the
+model learned the string but not the fact. Trained pairs whose own answer
+entails the reference (NLI) are "known"; tasks: unseen vs trained-and-known
+in each wording, wording only on known pairs (a fact-tracking score should
+barely react), and trained not-known vs known in the paraphrased wording.
+Checked on a synthetic dump (fact-tracking score 1.00 on the known tasks,
+wording-only score at chance on the paraphrase).
 
 ## Pending
 

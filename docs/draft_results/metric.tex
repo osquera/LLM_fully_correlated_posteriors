@@ -7,4 +7,9 @@ higher score than a randomly chosen negative. Next to every score we
 report the fine-tuned model's own confidence, $1 - \max_y
 p_{\text{MAP}}(y)$, which costs nothing: the model is already less sure
 about facts it never saw, so a score that only re-measured this would
-match it but not beat it.
+match it but not beat it. All scores are averaged over the tokens of the
+reference answer, fed to the model (teacher forcing). A wrong answer is one
+where the model's top token misses the reference at more than 20\% of
+those positions, so on the wrong task the model's confidence is measured
+at exactly the positions that define the label: there it is partly
+circular, an upper reference rather than a fair baseline.

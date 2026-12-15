@@ -200,7 +200,14 @@ the rank is high (Sec.~\ref{sec:cost}).
 \emph{Unseen}: probes about never-trained
 facts ($f=0$, positives) vs trained ones (negatives). \emph{Wrong}: trained
 probes the MAP answers incorrectly (positives) vs correctly (negatives).
-Every score is the MI of 8 samples.
+Every score is the MI of 8 samples. All scores are computed teacher-forced
+on the reference answer and averaged over its tokens; a probe counts as
+answered correctly when the MAP's argmax is the reference token at every
+answer position (bio) or at least 80\% of them (TOFU). The wrong label is
+therefore set by the MAP's own argmax at the same positions where its
+confidence is measured, and a low top-1 probability and a missed argmax
+are nearly the same event: on this task MAP 1-conf is partly circular and
+is an upper reference for the other scores rather than a fair baseline.
 
 \paragraph{Metrics.} Each score is evaluated by its AUROC on the task:
 the probability that a random positive scores higher than a random
@@ -352,7 +359,8 @@ directions in parameter space.
 
 The wrong-answer task in this regime is a negative result: the
 posterior's AUROC is 0.80--0.86 and the ensemble's 0.71--0.87, against
-0.92--0.94 for the MAP's own confidence.
+0.92--0.94 for the MAP's own confidence, which shares its argmax with the
+label (Sec.~\ref{sec:setup}).
 These are underfitting errors on facts the model has not learned, and
 neither sampler sees them.
 
@@ -398,8 +406,8 @@ radii does not help either. Independent fine-tunes simply land in
 different places on never-trained facts once they agree on trained ones.
 
 \paragraph{Wrong answers.} Here the posterior beats the ensemble on all 5
-models (0.81--0.94 against 0.71--0.83), but the MAP's own confidence is
-about as good: within 0.02 of the posterior on every model, and level with
+models (0.81--0.94 against 0.71--0.83), but the MAP's own confidence, which
+is partly circular here (Sec.~\ref{sec:setup}), is about as good: within 0.02 of the posterior on every model, and level with
 it at 1.7B and on Qwen. Only on 135M and 360M does the posterior add to
 the softmax (logistic gain $+0.02$). Where the posterior beats the
 ensemble, the errors are \emph{near-miss continuations}: a value swapped in

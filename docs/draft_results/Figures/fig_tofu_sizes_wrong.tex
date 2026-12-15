@@ -3,6 +3,6 @@
 \begin{figure}[!htb]
 \centering
 \input{Figures/fig_tofu_sizes_wrong.pgf}
-\caption{TOFU, wrong-answer AUROC (wrong vs.\ correct answers on trained facts) for the five models of \cref{fig:tofu_sizes}. (a) Over training length, the epoch of row (b) shaded; an epoch is shown only while the model still gets at least 30 trained facts wrong, which leaves 1--5 epochs (Qwen3 underfits and keeps its errors up to 20). (b) Undertrained, against compute in fine-tunes. The posterior beats the 8-member ensemble or ties it, but neither beats the model's own confidence: MAP 1-conf, at the cost of a single fine-tune, scores 0.92--0.94 on every model.}
+\caption{TOFU, wrong-answer AUROC (wrong vs.\ correct answers on trained facts) for the five models of \cref{fig:tofu_sizes}. (a) Over training length, the epoch of row (b) shaded; each line stops at the first epoch where the model gets fewer than 30 trained facts wrong. (b) Undertrained, against compute in fine-tunes. The posterior beats the 8-member ensemble or ties it, but neither beats the model's own confidence: MAP 1-conf, at the cost of a single fine-tune, scores 0.92--0.94 on every model.}
 \label{fig:tofu_wrong}
 \end{figure}

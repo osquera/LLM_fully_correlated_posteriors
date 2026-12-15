@@ -170,6 +170,8 @@ def main():
             rs = [rep(d / (fname(m["e0eval"], s=s) if e == m["e0"] else fname(m["ep"], s=s, e=e))) for s in REPS]
             rs = [r for r in rs if r and r["tasks"][TASK]["n_pos"] >= MIN_POS and r["tasks"][TASK]["n_neg"] >= MIN_POS]
             if not rs:
+                if TASK == "wrong" and xs:  # errors only shrink with training: stop at the first epoch
+                    break                    # without enough (one later rerun can relapse, e.g. Qwen3 rep 2 at 20)
                 continue
             ens_key = "baseline/lora_ensemble[8:0] MI" if e == m["e0"] else ENS
             xs.append(e)

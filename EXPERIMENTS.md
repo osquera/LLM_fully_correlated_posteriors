@@ -2213,6 +2213,44 @@ Raw numbers (mean of 3 replications):
   0.613 / 0.635, 0.586 / 0.664. Wrong, unseen wording: post 0.81 / 0.86 /
   0.91 vs ens8 0.76 / 0.81 / 0.74.
 
+## E56 Which answer tokens to average over (2026-12-15, partial)
+
+Question: every per-question score is a uniform mean over the answer tokens,
+teacher-forced on the reference. Does pooling over the fact tokens only
+change the picture, and how circular is MAP 1-conf on the wrong task (its
+label is the MAP's argmax on the same tokens)?
+Setup: `scripts/hpc/56_token_scores.lsf` regenerates the deleted E0 posterior
+(seed 0, sketch 192, 5 sweeps) and 8 members at each model's undertrained
+epoch and dumps per-token values (`evaluate_bio.py --token-out
+--token-only` -> `figures/tokens_<tag>.pt`); `scripts/token_scoring.py`
+pools them over token sets fixed by the text alone: all, novel (not in the
+question, 69% of tokens), content (novel minus punctuation and the 100 most
+frequent answer tokens, 35%), top20 (each score's own top 20%). Also scores
+the MAP NLL of the reference answer tokens, and a wrong label counted on
+content tokens only. Jobs 30773704[1] (135M), 30778881[4,7,10],
+30778882[13]; replication 1 only so far.
+Results, 135M replication 1 (check: all-token AUROCs equal the report's,
+MAP 1-conf 0.751, posterior 0.916, so the regenerated run reproduces):
+  unseen   all / novel / content / top20
+    MAP 1-conf   0.751 / 0.750 / 0.702 / 0.737
+    MAP NLL      0.956 / 0.964 / 0.955 / 0.961
+    posterior    0.916 / 0.923 / 0.900 / 0.913
+    ensemble 8   0.842 / 0.853 / 0.820 / 0.852
+  wrong (label as reported, 431 positives)
+    MAP 1-conf   0.930 / 0.903 / 0.854 / 0.908
+    MAP NLL      0.967 / 0.940 / 0.909 / 0.947
+    posterior    0.864 / 0.834 / 0.807 / 0.836
+    ensemble 8   0.864 / 0.823 / 0.779 / 0.813
+  wrong-content label (794 positives), content pooling: MAP 1-conf 0.922,
+    NLL 0.973, posterior 0.855, ensemble 0.862.
+Reading: fact-token pooling helps no score (novel +0.00-0.01, content -0.02
+to -0.05 on unseen) and changes no ranking: the uniform mean is fine. On
+wrong, MAP 1-conf stays ahead under every pooling and label, as expected
+from the shared argmax. New: the MAP's NLL of the reference answer (a
+membership score on the answer, one pass) scores 0.956 on unseen, above
+the posterior's 0.916. Not yet in the report; check the other models, and
+whether it falls under the E51 paraphrase test like question NLL.
+
 ## Pending
 
 - **E55 Figure 1 at other model sizes** (`55a_tofu_360m_epoch.lsf` then

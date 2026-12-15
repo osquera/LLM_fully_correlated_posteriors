@@ -193,8 +193,12 @@ def main():
             a.plot(xs, [np.mean(v) for v in vals["map"]], "o--", color=C["map"], lw=1, ms=2.5, label="MAP 1-conf")
         n_a = f"{len(xs)}/{len(m_ep)} epochs"
         if len(xs) < len(m_ep):
-            a.text(0.97, 0.04, "running" if TASK != "wrong" else "running / <30 errors", transform=a.transAxes, ha="right", va="bottom",
-                   fontsize=6, color="#999999")
+            if TASK == "wrong":  # later epochs leave fewer than MIN_POS wrong answers
+                a.text(0.97, 0.13, f"later: <{MIN_POS} wrong", transform=a.transAxes, ha="right",
+                       va="bottom", fontsize=6, color="#999999")
+            else:
+                a.text(0.97, 0.04, "running", transform=a.transAxes, ha="right", va="bottom", fontsize=6,
+                       color="#999999")
         a.set_xscale("log")
         a.xaxis.set_minor_locator(plt.NullLocator())
         a.set_xticks(EPOCHS)
@@ -311,6 +315,11 @@ def main():
         if nrow == 3:
             for ax in axes[2]:
                 ax.set_ylim(0.9, 1.003)
+    if BINS == 1 and TASK == "wrong":  # plain AUROC: 0.60-0.94 everywhere
+        for ax in axes[0]:
+            ax.set_ylim(0.45, 1.0)
+        for ax in axes[1]:
+            ax.set_ylim(0.6, 1.0)
     axes[0, 0].set_ylabel(f"(a) {TASK} AUROC")
     # rows (b) / (c): the epoch they are at is the band of that label in row (a)
     axes[1, 0].set_ylabel(f"(b) undertrained\n{TASK} AUROC")
@@ -323,7 +332,7 @@ def main():
     ha, la = axes[0, 0].get_legend_handles_labels()
     hb, lb = axes[1, 0].get_legend_handles_labels()
     la = [f"(a) {t}" for t in la]
-    lb = [f"(b, c) {t}" for t in lb]
+    lb = [f"({'b, c' if nrow == 3 else 'b'}) {t}" for t in lb]
     # matplotlib fills legend columns top to bottom: interleave so the top row is (a), the bottom (b, c),
     # padding the shorter row with invisible entries
     n = max(len(ha), len(hb))

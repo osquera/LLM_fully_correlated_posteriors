@@ -79,6 +79,11 @@ def parse_args():
     ap.add_argument("--correct-frac", type=float, default=1.0,
                     help="a probe is right when at least this share of its answer tokens is "
                          "the MAP's argmax (1 = exact match; sentence answers, e.g. TOFU: lower)")
+    ap.add_argument("--token-out", default=None,
+                    help="also save per-answer-token values (.pt): probe, token id, whether the token "
+                         "occurs in the prompt, MAP conf / entropy / argmax-correct / NLL, each method's MI")
+    ap.add_argument("--token-only", action="store_true",
+                    help="with --token-out: score the probes only and stop (no fit cost, k-NN, report)")
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--out", default="figures/bio_eval.json")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
@@ -176,9 +181,26 @@ def main():
 
     corpus_enc = encode_texts(tokenizer, corpus["texts"], args.max_length, loss_on="all")
     scores, map_tok, fit, map_doc = {}, None, {}, None
+    if args.token_out:
+        sid = seq_index(enc)
+        valid = enc["loss_mask"][:, 1:].bool()
+        tgt = enc["input_ids"][:, 1:][valid]
+        prompt_ids = [set(tokenizer(q["prompt"]).input_ids) for q in probes]
+        pos = (valid.long().cumsum(1) - 1)[valid]  # index within the answer
+        tok_out = {"probe": sid, "token": tgt, "pos": pos,
+                   "in_prompt": torch.tensor([int(t) in prompt_ids[int(i)] for t, i in zip(tgt, sid)]),
+                   "freq": torch.from_numpy(freq), "correct_frac": args.correct_frac, "mi": {}}
     for name, d in methods.items():
         lin = name.endswith("~lin")
         _, s, _ = evaluate_set(model, frozen, theta, space, d, enc, args.device, args.batch_size, lin)
+        if args.token_out:
+            if name == "map":
+                tok_out.update({f"map_{k}": s["tok"][k] for k in ("conf", "entropy", "correct", "nll")})
+            else:
+                tok_out["mi"][name] = s["tok"]["mi"].half()
+            if args.token_only:
+                print(f"  scored {name}")
+                continue
         _, _, doc_nll = evaluate_set(model, frozen, theta, space, d, corpus_enc, args.device,
                                      args.batch_size, lin)
         if name == "map":
@@ -192,6 +214,12 @@ def main():
                          "worst_dnll": float(dn.abs().max()), "mean_abs_dnll": float(dn.abs().mean()),
                          "frac_over_tol": float((dn.abs() > tol).float().mean()) if tol else None}
         print(f"  scored {name}")
+    if args.token_out:
+        Path(args.token_out).parent.mkdir(parents=True, exist_ok=True)
+        torch.save(tok_out, args.token_out)
+        print(f"per-token values -> {args.token_out}")
+        if args.token_only:
+            return
     token_acc = per_probe(map_tok["correct"].float(), enc)
     correct = (token_acc >= args.correct_frac - 1e-9).numpy()  # 1.0 = exact match
 

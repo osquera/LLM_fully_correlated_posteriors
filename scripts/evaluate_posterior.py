@@ -166,7 +166,7 @@ def evaluate_params(model, params, enc, device, batch_size):
     seq_mi = torch.zeros(n_seq)
     seq_h = torch.zeros(n_seq)
     seq_nll = torch.zeros(len(params), n_seq)  # per sample, per sequence
-    tok = {"correct": [], "conf": [], "entropy": [], "mi": []}  # per valid token
+    tok = {"correct": [], "conf": [], "entropy": [], "mi": [], "nll": []}  # per valid token
 
     for i in range(0, n_seq, batch_size):
         ids = enc["input_ids"][i : i + batch_size].to(device)
@@ -210,6 +210,7 @@ def evaluate_params(model, params, enc, device, batch_size):
         tok["conf"].append(c)
         tok["entropy"].append(h_bar[valid].cpu())
         tok["mi"].append(mi[valid].cpu())
+        tok["nll"].append(nll_bma[valid].cpu())
         b = (c * N_BINS).long().clamp(max=N_BINS - 1)
         bin_n += torch.bincount(b, minlength=N_BINS).float()
         bin_conf += torch.bincount(b, weights=c, minlength=N_BINS)

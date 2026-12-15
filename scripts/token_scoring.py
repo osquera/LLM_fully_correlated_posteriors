@@ -1,0 +1,142 @@
+"""Which answer tokens should a per-question score average over? (E56)
+
+Reads the per-answer-token values of evaluate_bio.py --token-out
+(figures/tokens_<tag>.pt from scripts/hpc/56_token_scores.lsf) and pools
+each score over different token sets. The sets are fixed by the text alone,
+never by a model, so none of them favours one score:
+
+  all      every answer token (what the report uses; reproduces its AUROCs)
+  novel    tokens that do not occur in the question
+  content  novel, minus punctuation and the 100 most frequent answer tokens
+  top20    every token, but the mean of the score's own 20% largest values
+
+Scores: MAP 1-conf, MAP entropy, MAP NLL of the reference token, posterior MI,
+8-member ensemble MI. Tasks: unseen (f = 0 vs f >= 1); wrong (seen probes,
+MAP argmax on < 80% of all answer tokens; as in the report); wrong-content
+(the same, counted on the content tokens only).
+
+  uv run python scripts/token_scoring.py --dir hpc_results
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+import torch
+from transformers import AutoTokenizer
+
+from evaluate_posterior import auroc as _auroc
+
+MODELS = {"tofuh_n48_eval": ("SmolLM2-135M", "HuggingFaceTB/SmolLM2-135M"),
+          "tofuh360_eval": ("SmolLM2-360M", "HuggingFaceTB/SmolLM2-360M"),
+          "tofuh_qw25_eval": ("Qwen2.5-0.5B", "Qwen/Qwen2.5-0.5B"),
+          "tofuh_qw3_eval": ("Qwen3-0.6B", "Qwen/Qwen3-0.6B"),
+          "tofuh1p7_eval": ("SmolLM2-1.7B", "HuggingFaceTB/SmolLM2-1.7B")}
+POST, ENS8 = "token/projected_measured", "baseline/lora_ensemble[8:0]"
+POOLS = ("all", "novel", "content", "top20")
+N_COMMON = 100
+
+
+def auroc(pos: np.ndarray, neg: np.ndarray) -> float:
+    """P(score of a random positive > that of a random negative), ties half (the report's function)."""
+    return _auroc(torch.from_numpy(neg), torch.from_numpy(pos))
+
+
+def pool(values: np.ndarray, probe: np.ndarray, keep: np.ndarray, n: int, top: float | None = None):
+    """Per-probe mean of values over the kept tokens (top: of the largest share). NaN if none kept."""
+    out = np.full(n, np.nan)
+    v, p = values[keep], probe[keep]
+    if top is None:
+        s, c = np.bincount(p, v, n), np.bincount(p, minlength=n)
+        ok = c > 0
+        out[ok] = s[ok] / c[ok]
+        return out
+    for i in np.unique(p):
+        x = np.sort(v[p == i])[::-1]
+        out[i] = x[:max(1, int(np.ceil(top * len(x))))].mean()
+    return out
+
+
+def analyse(path: Path, tok_name: str):
+    t = torch.load(path, weights_only=False)
+    probe, token = t["probe"].numpy(), t["token"].numpy()
+    n = len(t["freq"])
+    freq = t["freq"].numpy()
+    tk = AutoTokenizer.from_pretrained(tok_name)
+    common = {k for k, _ in Counter(token.tolist()).most_common(N_COMMON)}
+    text = {k: tk.decode([k]) for k in set(token.tolist())}
+    punct = np.array([not any(ch.isalnum() for ch in text[k]) for k in token])
+    novel = ~t["in_prompt"].numpy().astype(bool)
+    content = novel & ~punct & ~np.isin(token, list(common))
+    sets = {"all": np.ones_like(novel), "novel": novel, "content": content}
+
+    scores = {"MAP 1-conf": 1 - t["map_conf"].numpy(), "MAP entropy": t["map_entropy"].numpy(),
+              "MAP NLL": t["map_nll"].numpy()}
+    ens = ENS8 if ENS8 in t["mi"] else "baseline/lora_ensemble"  # 8 members wherever the run has [8:0]
+    for k, lab in ((POST, "posterior MI"), (ens, "ensemble (8) MI")):
+        if k in t["mi"]:
+            scores[lab] = t["mi"][k].float().numpy()
+
+    correct = t["map_correct"].numpy().astype(float)
+    acc_all = pool(correct, probe, sets["all"], n)
+    acc_content = pool(correct, probe, content, n)
+    frac = t["correct_frac"] - 1e-9
+    seen = freq >= 1
+    tasks = {"unseen": (freq == 0, seen),
+             "wrong": (seen & (acc_all < frac), seen & (acc_all >= frac)),
+             "wrong-content": (seen & (acc_content < frac), seen & (acc_content >= frac))}
+    res = {"n_tokens": int(len(token)), "share": {k: float(v.mean()) for k, v in sets.items()},
+           "n_pos": {k: int(p.sum()) for k, (p, _) in tasks.items()},
+           "n_neg": {k: int(q.sum()) for k, (_, q) in tasks.items()}, "auroc": {}}
+    for name, v in scores.items():
+        for pl in POOLS:
+            per = pool(v, probe, sets["all"], n, top=0.2) if pl == "top20" else pool(v, probe, sets[pl], n)
+            for task, (pos, neg) in tasks.items():
+                ok = ~np.isnan(per)
+                res["auroc"].setdefault(task, {}).setdefault(name, {})[pl] = \
+                    auroc(per[pos & ok], per[neg & ok]) if (pos & ok).sum() and (neg & ok).sum() else None
+    return res
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--dir", default="hpc_results")
+    ap.add_argument("--out", default=None, help="JSON with every AUROC (default <dir>/token_scoring.json)")
+    args = ap.parse_args()
+    d = Path(args.dir)
+    out = {}
+    for pref, (label, hf) in MODELS.items():
+        for s in (1, 2, 3):
+            f = d / f"tokens_{pref}{s}.pt"
+            if not f.exists():
+                continue
+            r = analyse(f, hf)
+            ref = d / f"{pref}{s}.json"  # the report's AUROC, to check the 'all' pooling
+            if ref.exists():
+                rt = json.loads(ref.read_text())["report"]["tasks"]
+                r["check"] = {k: [r["auroc"]["unseen"][lab]["all"], rt["unseen"][k]["raw"]]
+                              for k, lab in (("MAP 1-conf", "MAP 1-conf"), (f"{POST} MI", "posterior MI"))
+                              if lab in r["auroc"]["unseen"] and k in rt["unseen"]}
+            out[f"{label} rep {s}"] = r
+            print(f"\n== {label}, replication {s}: {r['n_tokens']} answer tokens; share novel "
+                  f"{r['share']['novel']:.2f}, content {r['share']['content']:.2f}; positives "
+                  + ", ".join(f"{k} {v}" for k, v in r["n_pos"].items()))
+            if "check" in r:
+                print("   check (all tokens vs report):", {k: [round(x, 4) for x in v] for k, v in r["check"].items()})
+            for task in r["auroc"]:
+                print(f"   {task:14s}" + "".join(f"{p:>9s}" for p in POOLS))
+                for name, row in r["auroc"][task].items():
+                    print(f"     {name:16s}" + "".join(f"{row[p]:9.3f}" if row[p] is not None else f"{'-':>9s}"
+                                                   for p in POOLS))
+    if not out:
+        print(f"no tokens_*.pt in {d}")
+        return
+    Path(args.out or d / "token_scoring.json").write_text(json.dumps(out, indent=1))
+
+
+if __name__ == "__main__":
+    main()

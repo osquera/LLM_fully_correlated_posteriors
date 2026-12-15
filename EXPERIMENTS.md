@@ -2268,6 +2268,14 @@ Tasks (`token_scoring.py`): unseen in original / paraphrased wording;
 wording only, trained and untrained (control: GPT-4 paraphrases are less
 predictable text in themselves, smoke test answer NLL 0.75 on untrained
 pairs alone); unseen and wrong on own answers. Replication 1 first.
+Wrong-answer labels for own answers (`judge_answers.py`, local): plain
+ROUGE-L recall, ROUGE-L on reference words not in the question, NLI
+entailment of the reference given question + answer
+(cross-encoder/nli-deberta-v3-base). Validated on 200 TOFU pairs, share
+judged right for the official paraphrase (correct) / first perturbed answer
+(wrong): ROUGE-L 0.24 / 0.09, content ROUGE-L 0.22 / 0.01, NLI 0.99 / 0.18.
+ROUGE tracks wording (rejects 3/4 of correct paraphrases), so NLI is the
+main label; "both agree" (content ROUGE-L and NLI) the strict check.
 
 ## Pending
 

@@ -132,6 +132,13 @@ def analyse_e57(path: Path, probes: list[dict], kind: str):
         right = np.array([q["rougeL_recall"] >= 0.5 for q in probes])
         tasks = {"unseen, own answer": (~seen, seen),
                  "wrong (ROUGE-L < 0.5), own answer": (seen & ~right, seen & right)}
+        if all("nli_entail" in q for q in probes):  # judge_answers.py has run
+            has = np.array([q["rougeL_content"] is not None for q in probes])
+            rc = np.array([q["rougeL_content"] if q["rougeL_content"] is not None else 0.0 for q in probes]) >= 0.5
+            nli = np.array([q["nli_entail"] for q in probes]) >= 0.5
+            tasks["wrong (content ROUGE-L < 0.5), own answer"] = (seen & has & ~rc, seen & has & rc)
+            tasks["wrong (NLI: no entailment), own answer"] = (seen & ~nli, seen & nli)
+            tasks["wrong (both labels agree), own answer"] = (seen & has & ~rc & ~nli, seen & has & rc & nli)
     res = {"n_pos": {k: int(p.sum()) for k, (p, _) in tasks.items()},
            "n_neg": {k: int(q.sum()) for k, (_, q) in tasks.items()}, "auroc": {}}
     for task, (pos, neg) in tasks.items():
@@ -140,6 +147,9 @@ def analyse_e57(path: Path, probes: list[dict], kind: str):
         res["trained_shift"] = {k: float(np.nanmean(v[~orig & seen]) - np.nanmean(v[orig & seen])) for k, v in sc.items()}
     else:
         res["rougeL_trained_acc"] = float(right[seen].mean())
+        if "wrong (NLI: no entailment), own answer" in tasks:
+            res["nli_trained_acc"] = float(nli[seen].mean())
+            res["label_agreement"] = float((rc == nli)[seen & has].mean())
     return res
 
 
@@ -150,6 +160,9 @@ def print_e57(label: str, r: dict):
         print("     " + "  ".join(f"{k} {v:.3f}" for k, v in row.items() if v is not None))
     if "rougeL_trained_acc" in r:
         print(f"   MAP ROUGE-L accuracy on trained probes: {r['rougeL_trained_acc']:.3f}")
+    if "nli_trained_acc" in r:
+        print(f"   MAP NLI accuracy on trained probes: {r['nli_trained_acc']:.3f}; "
+              f"content ROUGE-L and NLI agree on {r['label_agreement']:.3f}")
 
 
 def analyse_e56(f, hf, d, pref, s, label, out):

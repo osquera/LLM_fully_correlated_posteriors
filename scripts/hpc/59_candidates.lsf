@@ -9,6 +9,11 @@
 #        original and the paraphrased question (data/tofuh<s>/candidates.json,
 #        make_tofu_candidates.py; evaluate_bio.py --token-out keeps seq_nll ->
 #        figures/tokens_cand_<tag>.pt)
+#   E60  gradient check (gradient_check.py -> figures/gradcheck_<tag>.json): how
+#        similar the LoRA gradients of a trained answer, its paraphrase and a
+#        same-template wrong answer are, how much of each lies outside the span
+#        of the training gradients (with the posterior samples), and per layer
+#        how similar the hidden states of a question and its rewording are
 # and delete the samples again (KEEP=1 keeps them). Supersedes 58 (same E58
 # outputs, skipped if present). Analysis, locally: scripts/token_scoring.py.
 # candidates.json is built here from the cached TOFU configs if missing (they
@@ -50,14 +55,15 @@ cand=data/tofuh$s/candidates.json
 answers=figures/answers_$tag.json
 sem=figures/semantic_$tag.json
 ctok=figures/tokens_cand_$tag.pt
-[ -f "$sem" ] && [ -f "$ctok" ] && { echo "E58 and E59 outputs exist"; exit 0; }
+gc=figures/gradcheck_$tag.json
+[ -f "$sem" ] && [ -f "$ctok" ] && [ -f "$gc" ] && { echo "E58, E59 and E60 outputs exist"; exit 0; }
 for f in "$adapter/run.json" "$corpus"; do [ -e "$f" ] || { echo "MISSING $f"; exit 1; }; done
 [ -f "$cand" ] || HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 uv run python scripts/make_tofu_candidates.py "$corpus" "$cand"
 post=samples/posterior_tok_$tag.pt
 ens=samples/baselines_tok_$tag.pt
 echo "=== $MODEL, replication $s, $E epochs ==="
 
-if [ ! -f "$answers" ] || [ ! -f "$ctok" ]; then
+if [ ! -f "$answers" ] || [ ! -f "$ctok" ] || [ ! -f "$gc" ]; then
     [ -f "$post" ] || uv run python scripts/sample_posterior.py --base-model "$MODEL" \
         --loss-mode token --projector iterative --dataset "$corpus" --split train \
         --n-train 100000 --max-length 128 --proj-batch-size 16 \
@@ -81,9 +87,11 @@ fi
     --base-model "$MODEL" --adapter "$adapter" --max-length 128 --correct-frac 0.8 \
     --samples "$post" "$ens" --methods token/projected_measured baseline/lora_ensemble \
     --token-out "$ctok" --token-only
+[ -f "$gc" ] || uv run python scripts/gradient_check.py --candidates "$cand" --corpus "$corpus" \
+    --base-model "$MODEL" --adapter "$adapter" --samples "$post" --out "$gc"
 [ -f "$sem" ] || uv run python scripts/semantic_agreement.py "$answers" --out "$sem"
 
-if [ -f "$sem" ] && [ -f "$ctok" ] && [ "${KEEP:-0}" != 1 ]; then
+if [ -f "$sem" ] && [ -f "$ctok" ] && [ -f "$gc" ] && [ "${KEEP:-0}" != 1 ]; then
     rm -f "$post" "$ens"
     for m in 1 2 3 4 5 6 7 8; do rm -rf "${adapter}_ens$m"; done
 fi

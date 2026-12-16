@@ -2594,3 +2594,25 @@ al. 2023) and hidden-state probes (Kadavath et al. 2022; Orgad et al. 2024;
 Kossen et al. 2024; Ferrando et al. 2025) are the next baselines if this
 fails too. Job `59_candidates.lsf` (E58 + E59, one posterior regeneration);
 synthetic test and a CPU run of the scoring path passed.
+
+## E60 Gradient check: why certainty does not transfer to a paraphrase (submitted with E59, 2026-12-16)
+
+Linearised, the posterior is a GP with kernel k(x, x') = g(x) . g(x') (g:
+LoRA gradient of the answer loss): x is pinned iff g(x) lies in the span of
+the training gradients. `gradient_check.py` (in `59_candidates.lsf`, using
+the posterior before it is deleted), per paraphrase pair on the MAP:
+cos(g trained answer, g paraphrase) (same fact), cos(g paraphrase, g
+perturbed answer) (same template, other fact), cos to another question of
+the same author; share of g outside the training-gradient span, estimated
+with the 8 posterior samples (isotropic-noise control with the same number
+of vectors, ~1); and per layer the cosine of the centred hidden state at the
+last question token, question vs its TOFU rewording vs another question of
+the same author vs another author. Prediction (lexical kernel): cos_tmpl >
+cos_fact, and paraphrases of known facts as free as unseen answers.
+Smoke (CPU, tiny 1-epoch adapter on other text, so mostly the base model,
+every 10th pair; not a result): cos_fact 0.30-0.34 vs cos_tmpl 0.65-0.70,
+cos_tmpl > cos_fact in 87% of trained pairs. Centred hidden states: layers
+18-23 of 30 give rewording 0.65-0.73 vs same author 0.00 vs other author
+-0.05 (the question's meaning); layers 24-30 drift back to the same author
+(0.34-0.56; the first answer token is usually the name). Raw cosines are
+~1 at every layer (anisotropy), hence the centring.

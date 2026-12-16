@@ -1,0 +1,74 @@
+% Token MI vs. semantic agreement (E57 / E58): figure, caption and label in one file.
+% \input{Figures/fig_semantic_system} outside multicols (it spans the page width).
+% Preamble needs: \usepackage{tikz} \usetikzlibrary{positioning,arrows.meta}
+\definecolor{postblue}{HTML}{257DE0}
+\definecolor{inkgray}{HTML}{555555}
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[
+    font=\footnotesize, >={Stealth[length=2mm]}, node distance=4mm and 7mm,
+    box/.style={draw=inkgray, rounded corners=2pt, align=flush left, inner sep=4pt, text width=#1},
+    box/.default=3.6cm,
+    smp/.style={draw=postblue, fill=postblue!8, rounded corners=2pt, minimum height=5mm,
+                text width=2.7cm, align=flush left, inner sep=3pt},
+    score/.style={draw=postblue, very thick, rounded corners=2pt, align=center, inner sep=4pt, text width=2.6cm},
+    lab/.style={font=\footnotesize\bfseries, anchor=west},
+    note/.style={font=\scriptsize\itshape, text=inkgray, align=flush left},
+  ]
+  % ---------------- (a) token MI on a fixed answer string
+  \node[lab] (la) at (-0.2, 0.9) {(a) Token MI on a fixed answer (current score)};
+  \node[box=4.0cm] (qa) at (2.0, -0.6) {%
+    \textbf{Question} + \textbf{fixed answer}\\[1pt]
+    \textit{Which genre is Jordan Sinclair known for?}\\
+    $y$ = ``Jordan Sinclair is specifically renowned in the Romance genre, \dots''};
+  \node[smp, right=of qa.east, anchor=west, yshift=6mm] (s1) {$\theta_1$: \ $p_1(y_t \mid q, y_{<t})$};
+  \node[smp, below=1.5mm of s1] (s2) {$\theta_2$: \ $p_2(y_t \mid q, y_{<t})$};
+  \node[below=0mm of s2, text=postblue] (sd) {$\vdots$};
+  \node[smp, below=0mm of sd] (sS) {$\theta_S$: \ $p_S(y_t \mid q, y_{<t})$};
+  \node[box=2.7cm, right=of s2.east, anchor=west, yshift=-2mm] (agg) {%
+    disagreement of the $p_s$ at each token $y_t$, averaged over the answer};
+  \node[score, right=of agg] (oa) {token MI\\[1pt]\scriptsize uncertainty about \emph{this string}};
+  \draw[->] (qa.east) -- (s1.west);
+  \draw[->] (qa.east) -- (s2.west);
+  \draw[->] (qa.east) -- (sS.west);
+  \draw[->] (s1.east) -- (agg.west);
+  \draw[->] (s2.east) -- (agg.west);
+  \draw[->] (sS.east) -- (agg.west);
+  \draw[->] (agg) -- (oa);
+  \node[note, below=2mm of qa, text width=4.0cm] {%
+    Same fact, GPT-4 paraphrase of the answer: posterior MI goes from the 3rd to the
+    91st percentile, although the model states the fact correctly
+    (SmolLM2-360M, \cref{tab:wording_examples}).};
+
+  % ---------------- (b) semantic agreement of the samples' own answers
+  \node[lab] (lb) at (-0.2, -4.3) {(b) Semantic agreement of the samples' own answers (E58)};
+  \node[box=4.0cm] (qb) at (2.0, -5.6) {%
+    \textbf{Question only}\\[1pt]
+    \textit{Which genre is Jordan Sinclair known for?}\\[1pt]
+    no reference answer is scored};
+  \node[smp, right=of qb.east, anchor=west, yshift=6mm] (t1) {$\theta_1$: \ answers $a_1$};
+  \node[smp, below=1.5mm of t1] (t2) {$\theta_2$: \ answers $a_2$};
+  \node[below=0mm of t2, text=postblue] (td) {$\vdots$};
+  \node[smp, below=0mm of td] (tS) {$\theta_S$: \ answers $a_S$};
+  \node[box=2.7cm, right=of t2.east, anchor=west, yshift=-2mm] (nli) {%
+    NLI between the answers (first sentence): same meaning, or a contradiction?};
+  \node[score, right=of nli] (ob) {semantic\\disagreement\\[1pt]\scriptsize uncertainty about \emph{the fact}};
+  \draw[->] (qb.east) -- (t1.west);
+  \draw[->] (qb.east) -- (t2.west);
+  \draw[->] (qb.east) -- (tS.west);
+  \draw[->] (t1.east) -- (nli.west);
+  \draw[->] (t2.east) -- (nli.west);
+  \draw[->] (tS.east) -- (nli.west);
+  \draw[->] (nli) -- (ob);
+  \node[note, below=2mm of qb, text width=4.0cm] {%
+    Each sample says the fact in its own words; only a difference in meaning counts.};
+\end{tikzpicture}
+\caption{Two ways to turn posterior samples $\theta_1,\dots,\theta_S$ into an uncertainty score.
+(a) Token MI, used in \cref{fig:tofu_sizes}, scores a fixed answer string token by token, so it
+measures uncertainty about the wording as well as about the fact: rewording a trained answer the
+model knows makes it look as uncertain as an unseen fact. (b) Semantic agreement lets each sample
+answer greedily and compares the meanings with an NLI model (bidirectional entailment and
+contradiction, Farquhar et al.~\citep{se}), so no wording enters the score. Greedy decoding
+makes every answer deterministic: any difference between answers is a difference between samples.}
+\label{fig:semantic_system}
+\end{figure}

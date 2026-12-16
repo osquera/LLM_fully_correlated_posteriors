@@ -2284,6 +2284,34 @@ in each wording, wording only on known pairs (a fact-tracking score should
 barely react), and trained not-known vs known in the paraphrased wording.
 Checked on a synthetic dump (fact-tracking score 1.00 on the known tasks,
 wording-only score at chance on the paraphrase).
+2026-12-16: 135M and 360M replication 1 done (Qwen2.5 / Qwen3 / 1.7B
+pending). The E56 dumps reproduce the report (135M 0.751 / 0.916, 360M
+0.756 / 0.944). MAP NLI accuracy on trained probes 0.24 / 0.35 (ROUGE-L
+0.55 / 0.65): at E0 the models state only a third of the trained facts.
+Paraphrase set, 281 unseen / 230 trained pairs, AUROC 135M | 360M
+(MAP 1-conf, MAP NLL, posterior MI, ensemble MI):
+  unseen, orig wording      0.83 0.97 0.95 0.88 | 0.82 0.98 0.97 0.93
+  unseen, para wording      0.64 0.68 0.61 0.63 | 0.70 0.59 0.55 0.59
+  wording only, trained     0.78 0.99 0.94 0.88 | 0.76 1.00 0.95 0.91
+  wording only, untrained   0.55 0.76 0.57 0.58 | 0.56 0.73 0.56 0.55
+  unseen vs known, para     0.71 0.62 0.54 0.57 | 0.81 0.49 0.44 0.50
+  known: para vs orig       0.89 1.00 0.97 0.95 | 0.91 1.00 0.98 0.97
+  trained not-known vs known, para
+                            0.62 0.41 0.43 0.43 | 0.70 0.34 0.33 0.37
+(known = MAP's own answer entails the reference: 75 / 105 pairs.)
+Reading: posterior MI, ensemble MI and answer NLL all track the trained
+answer text, not the fact. On trained pairs, rewording alone separates
+them almost perfectly (0.94-1.00 against a 0.56-0.76 untrained control),
+including for facts the model states correctly; with both wordings new,
+unseen vs known falls to chance (0.44-0.62). MAP 1-conf is the least
+wording-bound and the only score above chance on unseen vs known in new
+wording (0.71 / 0.81). The report's TOFU unseen AUROCs therefore measure
+membership of the exact answer text, where teacher-forced answer NLL
+(0.956 / 0.973) beats the posterior (0.916 / 0.944).
+Own answers: unseen 0.59 0.58 0.63 0.62 | 0.61 0.61 0.66 0.67 (posterior
+and ensemble ahead, all weak); wrong by NLI 0.78 0.78 0.65 0.71 | 0.84
+0.83 0.56 0.65, by both labels 0.87 0.88 0.73 0.78 | 0.93 0.93 0.58 0.69:
+MAP confidence leads clearly; content ROUGE-L and NLI agree on 0.80 / 0.78.
 
 ## Pending
 

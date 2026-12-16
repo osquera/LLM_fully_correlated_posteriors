@@ -2312,6 +2312,15 @@ Own answers: unseen 0.59 0.58 0.63 0.62 | 0.61 0.61 0.66 0.67 (posterior
 and ensemble ahead, all weak); wrong by NLI 0.78 0.78 0.65 0.71 | 0.84
 0.83 0.56 0.65, by both labels 0.87 0.88 0.73 0.78 | 0.93 0.93 0.58 0.69:
 MAP confidence leads clearly; content ROUGE-L and NLI agree on 0.80 / 0.78.
+2026-12-16: Qwen2.5-0.5B replication 1 (job 30779009[7]) done; reproduces
+the report (0.780 / 0.933). Same pattern in the second family, AUROC
+(MAP 1-conf, MAP NLL, posterior MI, ensemble MI): unseen orig wording 0.83
+0.97 0.96 0.87; para wording 0.71 0.65 0.62 0.60; wording only trained 0.77
+0.99 0.95 0.85 (control 0.57 0.73 0.59 0.56); unseen vs known, para 0.79
+0.60 0.58 0.56; trained not-known vs known, para 0.66 0.41 0.46 0.46. MAP
+NLI accuracy on trained probes 0.27 (73 known pairs). Own answers: unseen
+0.60 0.60 0.62 0.60; wrong by both labels 0.86 0.87 0.53 0.63. Qwen3 and
+1.7B pending.
 
 ## Pending
 

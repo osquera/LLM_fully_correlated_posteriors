@@ -1,0 +1,104 @@
+% Detection procedure with the projected posterior: figure, caption and label in one file.
+% \input{Figures/fig_procedure} outside multicols (it spans the page width).
+% Preamble needs: \usepackage{tikz} \usetikzlibrary{positioning,arrows.meta}
+\definecolor{postblue}{HTML}{257DE0}
+\definecolor{inkgray}{HTML}{555555}
+\definecolor{meangray}{HTML}{9A9A9A}
+\begin{figure}[!htb]
+\centering
+\begin{tikzpicture}[
+    font=\footnotesize, >={Stealth[length=2mm]},
+    box/.style={draw=inkgray, rounded corners=2pt, align=flush left, inner sep=4pt, text width=#1},
+    box/.default=4.6cm,
+    key/.style={draw=postblue, very thick, rounded corners=2pt, align=flush left, inner sep=4pt, text width=#1},
+    key/.default=4.6cm,
+    stage/.style={font=\footnotesize\bfseries, anchor=west},
+    note/.style={font=\scriptsize\itshape, text=inkgray, align=flush left},
+  ]
+  % meaning markers: shape and colour both carry the meaning
+  \newcommand{\mA}[2]{\fill[postblue] (#1,#2) circle (0.12);}
+  \newcommand{\mB}[2]{\fill[meangray, shift={(#1,#2)}] (-0.11,-0.11) rectangle (0.11,0.11);}
+  \newcommand{\mC}[2]{\draw[inkgray, line width=1.3pt, shift={(#1,#2)}] (-0.11,-0.11) -- (0.11,0.11)
+                       (-0.11,0.11) -- (0.11,-0.11);}
+
+  % ---------------- stage 1: the posterior, built once
+  \node[stage] at (-0.1, 0.35) {1\enspace Build the posterior (once)};
+  \node[box, anchor=north west] (b1) at (0, 0) {%
+    Fine-tune a LoRA adapter $\theta_{\text{MAP}}$ on the facts};
+  \node[box, below=4mm of b1] (b2) {%
+    Project Gaussian noise onto $\ker J$, $J$ the Jacobian of every training token's loss};
+  \node[box, below=4mm of b2] (b3) {%
+    Scale by the measured $\alpha$: no training sequence's loss moves by more than 1\%};
+  \node[key, below=4mm of b3] (b4) {%
+    $S$ samples $\theta_s = \theta_{\text{MAP}} + \delta_s$, each still fitting every training fact};
+  \draw[->] (b1) -- (b2);
+  \draw[->] (b2) -- (b3);
+  \draw[->] (b3) -- (b4);
+  % inset: samples spread only along directions the training loss is flat in
+  \begin{scope}[shift={(2.3,-6.15)}, rotate=12]
+    \foreach \a/\b/\o in {2.1/0.42/25, 1.5/0.28/45, 0.9/0.16/70}
+      \draw[inkgray!\o] (0,0) ellipse ({\a} and {\b});
+    \foreach \x/\y in {-1.65/0.04, -1.1/-0.05, -0.55/0.06, 0.5/-0.04, 1.05/0.05, 1.6/-0.03}
+      \fill[postblue] (\x,\y) circle (0.06);
+    \node[font=\scriptsize] at (0,0) {$\star$};
+  \end{scope}
+  \node[note, text width=4.6cm, anchor=north] at (2.3,-6.85) {%
+    Training-loss contours around $\theta_{\text{MAP}}$ ($\star$): samples spread along the
+    flat directions only, so they agree wherever the training data pins the prediction.};
+
+  % ---------------- stage 2: ask a question, every sample answers
+  \node[stage] at (5.75, 0.35) {2\enspace Ask: each sample answers};
+  \node[box=4.4cm, anchor=north west] (qk) at (5.85, -0.35) {%
+    \textbf{Trained fact}\\
+    \textit{Which genre is Jordan Sinclair known for?}};
+  \node[box=4.4cm, anchor=north west] (qu) at (5.85, -3.75) {%
+    \textbf{Unseen fact}\\
+    \textit{What awards has Basil Mahfouz Al-Kuwaiti received?}};
+  \node[note] at (8.05, -1.75) {$\theta_1, \dots, \theta_8$ answer greedily};
+  \node[note] at (8.05, -5.15) {$\theta_1, \dots, \theta_8$ answer greedily};
+  \foreach \i in {0,...,7} { \mA{6.3+0.53*\i}{-2.2} }
+  \mA{6.3}{-5.6} \mB{6.83}{-5.6} \mA{7.36}{-5.6} \mC{7.89}{-5.6}
+  \mB{8.42}{-5.6} \mC{8.95}{-5.6} \mA{9.48}{-5.6} \mB{10.01}{-5.6}
+  \draw[->] (b4.east) -- (qk.west);
+  \draw[->] (b4.east) -- (qu.west);
+
+  % ---------------- stage 3: compare meanings, decide
+  \node[stage] at (11.0, 0.35) {3\enspace Compare meanings, decide};
+  \node[box=2.55cm, anchor=west] (ck) at (11.1, -1.45) {%
+    1 meaning in 8 answers: disagreement \emph{low}};
+  \node[box=2.55cm, anchor=west] (cu) at (11.1, -4.85) {%
+    3 meanings in 8 answers: disagreement \emph{high}};
+  \node[key=2.1cm, anchor=west] (dk) at (14.25, -1.45) {%
+    \textbf{known}\\ give the answer};
+  \node[key=2.1cm, anchor=west] (du) at (14.25, -4.85) {%
+    \textbf{unknown}\\ abstain or flag};
+  \draw[->] (10.45, -2.2) -| ([xshift=-3mm]ck.west) -- (ck.west);
+  \draw[->] (10.45, -5.6) -| ([xshift=-3mm]cu.west) -- (cu.west);
+  \draw[->] (ck) -- (dk);
+  \draw[->] (cu) -- (du);
+  % the threshold
+  \draw[->, inkgray] (11.1, -3.15) -- (16.8, -3.15);
+  \node[font=\scriptsize, text=inkgray, anchor=north west] at (11.1, -3.25) {disagreement $u(q)$};
+  \draw[postblue, thick] (13.9, -2.95) -- (13.9, -3.35) node[below, font=\scriptsize] {$\tau$};
+  \mA{11.6}{-3.15}
+  \mC{15.9}{-3.15}
+  \node[note, anchor=south] at (11.6, -3.05) {trained};
+  \node[note, anchor=south] at (15.9, -3.05) {unseen};
+
+  % legend
+  \node[note, anchor=west] at (5.85, -6.35) {%
+    Marker = meaning of an answer, by NLI \;(\tikz\fill[postblue] (0,0) circle (0.08);\,
+    \tikz\fill[meangray] (0,0) rectangle (0.16,0.16);\,
+    \tikz\draw[inkgray, line width=1.1pt] (0,0) -- (0.15,0.15) (0,0.15) -- (0.15,0);\ three different meanings)};
+\end{tikzpicture}
+\caption{Detecting unknown facts with the projected posterior (schematic). (1) Once per
+fine-tune: perturbations of the LoRA weights in the kernel of the per-token training Jacobian,
+scaled so that every training sequence keeps its fit; the samples can only differ where the
+training data leaves the prediction free. (2) For a new question, each sample answers in its own
+words. (3) The answers are grouped by meaning; if the samples agree, the fact is treated as
+known, and if they disagree beyond a threshold $\tau$, the model abstains or flags the answer.
+The answer patterns are illustrative; \cref{tab:semantic_examples} shows real answers. The
+current score (\cref{fig:tofu_sizes}) is token MI on a fixed answer instead of step~3, which
+also reacts to the answer's wording (\cref{fig:semantic_system}).}
+\label{fig:procedure}
+\end{figure}

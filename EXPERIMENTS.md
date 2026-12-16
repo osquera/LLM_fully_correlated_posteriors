@@ -2533,3 +2533,26 @@ MAP confidence leads clearly; content ROUGE-L and NLI agree on 0.80 / 0.78.
   catching up as the fit improves, hold at every size and in a second
   family? Where does the budget curve cross the ensemble at each size?
   Does the lead survive at 1 epoch, where the models have learned little?
+
+## E58 Semantic agreement: do the samples agree on the meaning of their own answers? (submitted 2026-12-16)
+
+Question: E57 showed token MI on a fixed answer string tracks the trained
+wording, not the fact. A wording-free score: every posterior sample (8) and
+ensemble member (8) answers each TOFU probe greedily in its own words
+(`sample_answers.py`), and NLI between the answers (`semantic_agreement.py`,
+deberta-v3-base, first sentence of each answer) asks whether they mean the
+same. Greedy decoding avoids the two earlier failures: sampling noise
+swamping the posterior's disagreement (E07) and 9-10 meanings in 10 answers
+at T = 1 on TOFU (E46). Scores per probe: disagreement with the MAP's answer
+(1 - strict two-way entailment, `dis_map`), NLI contradiction with the MAP's
+answer (`conflict_map`) and between samples (`conflict`), and entropy over
+meaning clusters (non-strict rule of Farquhar et al. 2024, `sem_entropy`).
+No reference answer is used, so the score is usable at deployment.
+Analysis (`token_scoring.py`, labels from the judged E57 generated file):
+unseen, wrong (NLI) over all and over trained probes, unseen vs
+trained-and-known, trained not-known vs known; against the E57 own-answer
+scores (MAP 1-conf / NLL, token MI). `58_semantic_agreement.lsf`
+regenerates the E0 posterior and members as E57; 135M and 360M replication
+1 first. Smoke test (CPU, tiny fine-tune, 2 scaled fake members) ran end to
+end; strict entailment split answers that agree on the fact but differ in an
+extra clause, hence the first-sentence cut and the contradiction scores.

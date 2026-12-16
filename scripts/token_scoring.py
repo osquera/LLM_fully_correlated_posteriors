@@ -193,6 +193,53 @@ def print_e57(label: str, r: dict):
               f"content ROUGE-L and NLI agree on {r['label_agreement']:.3f}")
 
 
+def analyse_e58(sem_path: Path, gen_path: Path, gen_tokens: Path | None):
+    """E58: semantic agreement of the samples' own greedy answers against the E57
+    scores on the MAP's own answer, with labels from the judged generated file
+    (NLI of the MAP's answer against the reference)."""
+    from semantic_agreement import first_sentence
+    sem = json.loads(sem_path.read_text())
+    gen = json.loads(gen_path.read_text())["probes"]
+    idx = np.arange(0, len(gen), sem["every"])[:len(sem["map_answers"])]
+    g = [gen[i] for i in idx]
+    same_map = float(np.mean([first_sentence(q["answer"]) == a for q, a in zip(g, sem["map_answers"])]))
+    seen = np.array([q["freq"] >= 1 for q in g])
+    sc = {}
+    if gen_tokens is not None and gen_tokens.exists():
+        sc = {f"{k} (own answer)": v[idx] for k, v in probe_scores(torch.load(gen_tokens, weights_only=False)).items()}
+    short = {"token/projected_measured": "posterior", "baseline/lora_ensemble": "ensemble (8)"}
+    for m, r in sem["methods"].items():
+        for k in ("dis_map", "conflict_map", "conflict", "sem_entropy"):
+            sc[f"{short.get(m, m)} {k}"] = np.array(r[k])
+    tasks = {"unseen": (~seen, seen)}
+    if all("nli_entail" in q for q in g):
+        known = np.array([q["nli_entail"] >= 0.5 for q in g])
+        tasks.update({"wrong (NLI), all probes": (~known, known),
+                      "wrong (NLI), trained probes": (seen & ~known, seen & known),
+                      "unseen vs trained-and-known": (~seen, seen & known),
+                      "trained: not known vs known": (seen & ~known, seen & known)})
+    res = {"same_map_answer": same_map, "n_pos": {k: int(p.sum()) for k, (p, _) in tasks.items()},
+           "n_neg": {k: int(q.sum()) for k, (_, q) in tasks.items()}, "auroc": {},
+           "mean_clusters": {short.get(m, m): float(np.mean(r["n_clusters"])) for m, r in sem["methods"].items()}}
+    for task, (pos, neg) in tasks.items():
+        res["auroc"][task] = {k: auroc(v[pos], v[neg]) if pos.sum() and neg.sum() else None for k, v in sc.items()}
+    return res
+
+
+def print_e58(label: str, r: dict):
+    print(f"\n== {label}: MAP answers identical to E57's {r['same_map_answer']:.3f}; mean meanings per probe "
+          + ", ".join(f"{k} {v:.2f}" for k, v in r["mean_clusters"].items()))
+    names = list(next(iter(r["auroc"].values())))
+    head = {"unseen": "unseen", "wrong (NLI), all probes": "wrong all", "wrong (NLI), trained probes": "wrong trained",
+            "unseen vs trained-and-known": "unseen v known", "trained: not known vs known": "notknown v known"}
+    print(f"   {'':34s}" + "".join(f"{head.get(t, t[:14]):>15s}" for t in r["auroc"]))
+    print(f"   {'(positives vs negatives)':34s}" + "".join(f"{str(r['n_pos'][t]) + '/' + str(r['n_neg'][t]):>15s}"
+                                                         for t in r["auroc"]))
+    for k in names:
+        print(f"   {k:34s}" + "".join(f"{r['auroc'][t][k]:15.3f}" if r["auroc"][t][k] is not None else f"{'-':>15s}"
+                                    for t in r["auroc"]))
+
+
 def analyse_e56(f, hf, d, pref, s, label, out):
     r = analyse(f, hf)
     ref = d / f"{pref}{s}.json"  # the report's AUROC, to check the 'all' pooling
@@ -237,6 +284,11 @@ def main():
                                     known if kind == "para" else None)
                     out[f"{label} rep {s} {kind}"] = r
                     print_e57(f"{label}, replication {s}, {'paraphrased answers' if kind == 'para' else 'own answers'}", r)
+            sem_file = d / f"semantic_{pref}{s}.json"
+            if sem_file.exists() and gen_file.exists():
+                r = analyse_e58(sem_file, gen_file, d / f"tokens_gen_{pref}{s}.pt")
+                out[f"{label} rep {s} semantic"] = r
+                print_e58(f"{label}, replication {s}, samples' own answers (E58)", r)
     if not out:
         print(f"no tokens_*.pt in {d}")
         return

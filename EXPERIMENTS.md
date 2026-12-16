@@ -2556,3 +2556,41 @@ regenerates the E0 posterior and members as E57; 135M and 360M replication
 1 first. Smoke test (CPU, tiny fine-tune, 2 scaled fake members) ran end to
 end; strict entailment split answers that agree on the fact but differ in an
 extra clause, hence the first-sentence cut and the contradiction scores.
+Prediction and criteria, fixed 2026-12-16 before any E58 result: E57's
+own-answer dumps are the closest proxy (posterior disagreement along the
+MAP's own answer). Unseen vs trained-and-known there: MAP 1-conf 0.795 /
+0.852 (135M / 360M), ensemble MI 0.759 / 0.742, posterior MI 0.729 /
+0.681; median posterior MI only ~1.4x higher on unseen than known own
+answers (1.9e-3 vs 1.4e-3 nats), so samples' greedy answers may often equal
+the MAP's. Expected: E58 does not beat the MAP. Success = the posterior's
+semantic score beats MAP 1-conf on own answers for unseen vs known on both
+models; partial = beats the posterior's own-answer token MI only; failure =
+neither (check first the share of sample answers identical to the MAP's).
+E58 jobs 30796463 / 30796464 are replaced by the combined 58+59 job.
+
+## E59 Wording-matched candidates: fact-level knowledge with the wording held fixed (submitted 2026-12-16)
+
+Fallback to E58. TOFU's perturbed configs give, per question, the correct
+paraphrase plus 5 perturbed answers in the same template (only the fact
+changes) and a paraphrased question (`make_tofu_candidates.py`, 511 / 541 /
+511 questions on tofuh1-3, x 2 question wordings x 6 candidates). The trained
+answer text is not a candidate, so exact-text membership cannot help. Every
+model (MAP, 8 posterior samples, 8 members) scores the candidates
+teacher-forced; `evaluate_bio.py --token-out` now also keeps each sample's
+mean answer NLL (`seq_nll`). Per question: each model's distribution over the
+6 candidates = softmax of per-token mean log-likelihood (TOFU's Truth Ratio
+scale). Scores: MAP candidate entropy and 1 - max (baselines), posterior and
+ensemble candidate MI and share of samples whose pick differs from the MAP's.
+Labels: unseen; known = the MAP picks the correct fact (Truth-Ratio label,
+no generation) or NLI on its own answer (E57); MC wrong (the MAP picks a
+wrong fact), all and trained only; unseen facts of seen authors
+(author_seen) vs trained. Every task under the original and the paraphrased
+question, raw and within quintiles of the MAP's candidate entropy (E09: the
+posterior's MI can merely mirror the MAP's spread). Success = posterior
+candidate MI beats the MAP's candidate entropy within quintiles on unseen vs
+known, under both question wordings, on both models. Literature: TOFU Truth
+Ratio (Maini et al. 2024); question-paraphrase consistency (SAC3, Zhang et
+al. 2023) and hidden-state probes (Kadavath et al. 2022; Orgad et al. 2024;
+Kossen et al. 2024; Ferrando et al. 2025) are the next baselines if this
+fails too. Job `59_candidates.lsf` (E58 + E59, one posterior regeneration);
+synthetic test and a CPU run of the scoring path passed.

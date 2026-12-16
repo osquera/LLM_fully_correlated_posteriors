@@ -240,6 +240,95 @@ def print_e58(label: str, r: dict):
                                     for t in r["auroc"]))
 
 
+def _entropy(p: np.ndarray) -> np.ndarray:
+    return -(p * np.log(np.clip(p, 1e-30, None))).sum(-1)
+
+
+def within_bins(score: np.ndarray, pos: np.ndarray, neg: np.ndarray, strat: np.ndarray, n_bins: int = 5):
+    """AUROC within quantile bins of `strat` (the MAP's own uncertainty), pooled over bins:
+    the probability that a positive outranks a negative of similar MAP uncertainty."""
+    edges = np.quantile(strat[pos | neg], np.linspace(0, 1, n_bins + 1)[1:-1])
+    b = np.digitize(strat, edges)
+    num = den = 0.0
+    for k in range(n_bins):
+        p, q = pos & (b == k), neg & (b == k)
+        if p.sum() and q.sum():
+            w = float(p.sum() * q.sum())
+            num += w * auroc(score[p], score[q])
+            den += w
+    return num / den if den else None
+
+
+def analyse_e59(path: Path, probes: list[dict], gen_probes: list[dict] | None):
+    """E59: wording-matched candidates. Per pair and question wording, each model's
+    distribution over the 6 candidates (correct paraphrase + 5 perturbed, same template)
+    is the softmax of their per-token mean log-likelihoods (TOFU's Truth Ratio scale)."""
+    t = torch.load(path, weights_only=False)
+    sn = t["seq_nll"]
+    ens = ENS8 if ENS8 in sn else "baseline/lora_ensemble"
+    keys = {k: lab for k, lab in (("map", "MAP"), (POST, "posterior"), (ens, "ensemble (8)")) if k in sn}
+    pair = np.array([q["pair"] for q in probes]); cand = np.array([q["cand"] for q in probes])
+    qw = np.array([q["qwording"] for q in probes])
+    n_pair = pair.max() + 1
+    res = {"auroc": {}, "within": {}, "n_pos": {}, "n_neg": {}}
+    known_nli = None
+    if gen_probes is not None and all("nli_entail" in q for q in gen_probes):
+        k = {q["prompt"]: q["nli_entail"] >= 0.5 for q in gen_probes}
+        orig_prompt = {q["pair"]: q["prompt"] for q in probes if q["qwording"] == "orig"}
+        known_nli = np.array([k.get(orig_prompt[i], False) for i in range(n_pair)])
+    freq = np.zeros(n_pair, int); aseen = np.zeros(n_pair, bool)
+    for q in probes:
+        freq[q["pair"]] = q["freq"]; aseen[q["pair"]] = q.get("author_seen", True)
+    seen = freq >= 1
+    pi = {}
+    for w in ("orig", "para"):
+        for key, lab in keys.items():
+            ll = np.full((sn[key].shape[0], n_pair, 6), np.nan)
+            m = qw == w
+            ll[:, pair[m], cand[m]] = -sn[key][:, m].numpy()
+            z = ll - ll.max(-1, keepdims=True)
+            pi[(w, lab)] = np.exp(z) / np.exp(z).sum(-1, keepdims=True)  # (samples, pairs, 6)
+    for w in ("orig", "para"):
+        pm = pi[(w, "MAP")][0]
+        h_map = _entropy(pm)
+        sc = {"MAP candidate entropy": h_map, "MAP 1 - max": 1 - pm.max(-1)}
+        for lab in ("posterior", "ensemble (8)"):
+            if (w, lab) in pi:
+                p = pi[(w, lab)]
+                sc[f"{lab} candidate MI"] = _entropy(p.mean(0)) - _entropy(p).mean(0)
+                sc[f"{lab} flips vs MAP"] = (p.argmax(-1) != pm.argmax(-1)[None]).mean(0)
+        map_right = pm.argmax(-1) == 0  # the MAP prefers the correct fact (Truth-Ratio label)
+        tasks = {"unseen": (~seen, seen), "unseen vs known (MAP picks correct)": (~seen, seen & map_right),
+                 "MC wrong (MAP picks a wrong fact)": (~map_right, map_right),
+                 "MC wrong, trained only": (seen & ~map_right, seen & map_right),
+                 "unseen, author seen vs trained": (~seen & aseen, seen)}
+        if known_nli is not None:
+            tasks["unseen vs known (NLI, E57)"] = (~seen, seen & known_nli)
+        for task, (pos, neg) in tasks.items():
+            key = f"{w} question: {task}"
+            res["n_pos"][key], res["n_neg"][key] = int(pos.sum()), int(neg.sum())
+            res["auroc"][key] = {k: auroc(v[pos], v[neg]) if pos.sum() and neg.sum() else None for k, v in sc.items()}
+            res["within"][key] = {k: within_bins(v, pos, neg, h_map) if pos.sum() and neg.sum() else None
+                                  for k, v in sc.items()}
+        res[f"{w}_map_correct_trained"] = float(map_right[seen].mean())
+        res[f"{w}_map_correct_unseen"] = float(map_right[~seen].mean())
+    po, pp = pi[("orig", "MAP")][0].argmax(-1), pi[("para", "MAP")][0].argmax(-1)
+    res["map_pick_same_across_question_wording"] = float((po == pp).mean())
+    return res
+
+
+def print_e59(label: str, r: dict):
+    print(f"\n== {label}: MAP picks the correct fact, trained / unseen: orig question "
+          f"{r['orig_map_correct_trained']:.3f} / {r['orig_map_correct_unseen']:.3f}, para question "
+          f"{r['para_map_correct_trained']:.3f} / {r['para_map_correct_unseen']:.3f}; same pick across "
+          f"question wordings {r['map_pick_same_across_question_wording']:.3f}")
+    for task, row in r["auroc"].items():
+        print(f"   {task:58s} ({r['n_pos'][task]} vs {r['n_neg'][task]})   raw / within MAP-entropy quintiles")
+        for k, v in row.items():
+            wv = r["within"][task][k]
+            print(f"     {k:28s} {v:.3f} / {wv:.3f}" if v is not None and wv is not None else f"     {k:28s} -")
+
+
 def analyse_e56(f, hf, d, pref, s, label, out):
     r = analyse(f, hf)
     ref = d / f"{pref}{s}.json"  # the report's AUROC, to check the 'all' pooling
@@ -284,6 +373,12 @@ def main():
                                     known if kind == "para" else None)
                     out[f"{label} rep {s} {kind}"] = r
                     print_e57(f"{label}, replication {s}, {'paraphrased answers' if kind == 'para' else 'own answers'}", r)
+            cand_file, cand_tokens = Path(args.data) / f"tofuh{s}" / "candidates.json", d / f"tokens_cand_{pref}{s}.pt"
+            if cand_file.exists() and cand_tokens.exists():
+                r = analyse_e59(cand_tokens, json.loads(cand_file.read_text())["probes"],
+                                json.loads(gen_file.read_text())["probes"] if gen_file.exists() else None)
+                out[f"{label} rep {s} candidates"] = r
+                print_e59(f"{label}, replication {s}, wording-matched candidates (E59)", r)
             sem_file = d / f"semantic_{pref}{s}.json"
             if sem_file.exists() and gen_file.exists():
                 r = analyse_e58(sem_file, gen_file, d / f"tokens_gen_{pref}{s}.pt")

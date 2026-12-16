@@ -192,8 +192,9 @@ def main():
                    "freq": torch.from_numpy(freq), "correct_frac": args.correct_frac, "mi": {}}
     for name, d in methods.items():
         lin = name.endswith("~lin")
-        _, s, _ = evaluate_set(model, frozen, theta, space, d, enc, args.device, args.batch_size, lin)
+        _, s, seq_nll = evaluate_set(model, frozen, theta, space, d, enc, args.device, args.batch_size, lin)
         if args.token_out:
+            tok_out.setdefault("seq_nll", {})[name] = seq_nll.float()  # (samples, probes) mean answer NLL
             if name == "map":
                 tok_out.update({f"map_{k}": s["tok"][k] for k in ("conf", "entropy", "correct", "nll")})
             else:

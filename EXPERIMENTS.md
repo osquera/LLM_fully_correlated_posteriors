@@ -2321,6 +2321,20 @@ the report (0.780 / 0.933). Same pattern in the second family, AUROC
 NLI accuracy on trained probes 0.27 (73 known pairs). Own answers: unseen
 0.60 0.60 0.62 0.60; wrong by both labels 0.86 0.87 0.53 0.63. Qwen3 and
 1.7B pending.
+2026-12-16: Qwen3-0.6B replication 1 done; reproduces the report (0.750 /
+0.919). Same pattern (MAP 1-conf, MAP NLL, posterior MI, ensemble MI):
+unseen orig wording 0.84 0.97 0.95 0.87; para wording 0.72 0.63 0.59
+0.57; wording only trained 0.74 0.99 0.94 0.85 (control 0.56 0.73 0.57
+0.54); unseen vs known, para 0.83 0.57 0.49 0.49 (orig 0.95 0.99 0.97
+0.92); known: para vs orig 0.88 1.00 0.98 0.94; trained not-known vs
+known, para 0.65 0.43 0.40 0.40. MAP NLI accuracy on trained probes 0.23
+(67 known pairs). Own answers: unseen 0.58 for all four; wrong by both
+labels 0.89 0.89 0.49 0.60 (posterior at chance). Four models across two
+families agree: posterior MI on unseen vs known falls from 0.97-0.99 in
+the trained wording to 0.44-0.58 in new wording, MAP 1-conf stays at
+0.71-0.83. (Note: the generated_*.json files were overwritten by an scp
+of the unjudged cluster copies and re-judged; labels and all AUROCs
+reproduce exactly.) 1.7B pending.
 
 ## Pending
 

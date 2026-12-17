@@ -2918,3 +2918,15 @@ and e61_analysis.py unchanged. Success: Qp Ap token MI >= 0.75 and >= MAP NLL
 Smoke (CPU, tiny q/v adapter trained on other text, 32 texts, 13 pairs; a
 pipeline test, not a result): every basis, the lam grid, the slices and the
 summary run end to end.
+Stage 2 code (2026-12-17): `sample_subspace_posterior.py`. It draws
+z ~ N(0, (G_U + lam mean(diag G_U) I)^-1) and sets delta = U^T z, with one
+common scale c = min_i r_i / ||d_i||: every sample stays within the 1%
+per-sequence NLL tolerance, and the covariance's shape is kept. The bases are
+rebuilt with stage 1's seeds; SWAG reproduces exactly on CPU.
+`62_subspace.lsf STAGE=2` takes BASES (default fisher256) and BLOCKS
+(single-block null-space posteriors, `--layers b-b`, label e62blk<b>), dumps
+wording4 and both own-answer sets, and deletes the samples. `e62_analysis.py`
+merges these with posterior A and nn_all / nn_fit from E61, and prints the
+stage-2 verdict. **Fisher-256 at lam 0.01 runs as a baseline whatever stage 1
+says**, since top-k Fisher subspace Laplace is the standard LLM Laplace
+baseline. Smoke (CPU, tiny adapter, wording4 dump, analysis): runs end to end.

@@ -9,6 +9,16 @@
 # Elements as E57: i = 1..15, model = (i-1)/3, replication = (i-1)%3 + 1.
 # 135M replication 1 (estimate ~2.5 h: Fisher ~1.6 h, Gram passes ~0.3 h):
 #   bsub -W 4:00 -J "pb_e62[1]" < scripts/hpc/62_subspace.lsf
+# STAGE=2: subspace-Laplace samples (sample_subspace_posterior.py) for
+# BASES (each NAME[:LAM]; default fisher256, the standard subspace-Laplace
+# baseline, run regardless of stage 1), relative prior precision LAM (default
+# 0.01), plus BLOCKS="b ..." single-block null-space posteriors
+# (sample_posterior.py --layers b-b, label e62blk<b>) for blocks that passed;
+# then token dumps on E61's probe sets (tokens_{w4,genq,gen61}_e62_<tag>.pt)
+# and delete the samples (KEEP=1 keeps them). Needs E61's outputs for the tag.
+# Analysis, locally: scripts/e62_analysis.py.
+#   STAGE=2 bsub -W 5:00 -J "pb_e62s[1]" < scripts/hpc/62_subspace.lsf
+#   STAGE=2 BASES="fisher256 swag:0.1" BLOCKS="12" bsub -W 8:00 -J "pb_e62s[1]" < scripts/hpc/62_subspace.lsf
 #BSUB -J "pb_e62[1-15]"
 #BSUB -q gpuh100
 #BSUB -gpu "num=1:mode=exclusive_process"
@@ -34,6 +44,45 @@ case $mi in
 esac
 corpus=data/tofuh$s/corpus.json
 cand=data/tofuh$s/candidates.json
+
+if [ "${STAGE:-1}" = 2 ]; then
+    w4=data/tofuh$s/wording4.json
+    gen=figures/generated_$tag.json
+    genq=figures/generated_qpara_$tag.json
+    for f in "$adapter/run.json" "$corpus" "$w4" "$gen" "$genq"; do [ -e "$f" ] || { echo "MISSING $f"; exit 1; }; done
+    case $mi in 0|1) POST="--sketch 192" ;; *) POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;; esac
+    BASES=${BASES:-fisher256}
+    echo "=== E62 stage 2: $MODEL, replication $s; bases $BASES (lam ${LAM:-0.01}); blocks ${BLOCKS:-none} ==="
+    post=samples/e62_$tag.pt
+    ALL=""
+    [ -f "$post" ] || uv run python scripts/sample_subspace_posterior.py --dataset "$corpus" \
+        --base-model "$MODEL" --adapter "$adapter" --bases $BASES --lam "${LAM:-0.01}" \
+        --max-length 128 --proj-batch-size 16 --fisher-k 256 --fisher-iter 2 --swag-k 64 \
+        --random-k 64 --vec-batch 16 --n-samples 8 --alpha-tol 0.01 --seed 0 --out "$post"
+    [ -f "$post" ] && ALL="$post"
+    for b in $BLOCKS; do
+        pb=samples/e62blk${b}_$tag.pt
+        [ -f "$pb" ] || uv run python scripts/sample_posterior.py --base-model "$MODEL" --adapter "$adapter" \
+            --projector iterative --dataset "$corpus" --split train --n-train 100000 --max-length 128 \
+            --proj-batch-size 16 --n-samples 8 --n-iterations 5 --tol 0 --alpha-tol 0.01 --seed 0 $POST \
+            --loss-mode token --layers "$b-$b" --label "e62blk$b" --out "$pb"
+        [ -f "$pb" ] && ALL="$ALL $pb"
+    done
+    [ -n "$ALL" ] || { echo "no samples"; exit 1; }
+    ok=1
+    for pair in "$w4:figures/tokens_w4_e62_$tag.pt" "$genq:figures/tokens_genq_e62_$tag.pt" \
+                "$gen:figures/tokens_gen61_e62_$tag.pt"; do
+        probes=${pair%%:*}; o=${pair#*:}
+        [ -f "$o" ] || uv run python scripts/evaluate_bio.py --corpus "$probes" \
+            --base-model "$MODEL" --adapter "$adapter" --max-length 128 --correct-frac 0.8 \
+            --samples $ALL --token-out "$o" --token-only
+        [ -f "$o" ] || ok=0
+    done
+    cp samples/e62_$tag.json figures/ 2>/dev/null || true
+    [ "$ok" = 1 ] && [ "${KEEP:-0}" != 1 ] && rm -f $ALL
+    exit 0
+fi
+
 out=figures/subspace_$tag.pt
 [ -f "$out" ] && { echo "exists: $out"; exit 0; }
 for f in "$adapter/run.json" "$corpus" "$cand"; do [ -e "$f" ] || { echo "MISSING $f"; exit 1; }; done

@@ -12,7 +12,6 @@
 \usepackage{float}
 \usepackage{booktabs}
 \usepackage{xcolor}
-\usepackage{booktabs}
 \usepackage{threeparttable}
 \usepackage{makecell}
 \usepackage{tikz}
@@ -29,7 +28,7 @@
 
 \usepackage{fancyhdr}
 \pagestyle{fancy}
-\fancyhead[L]{Fully Correlated Posteriors in LLM's}
+\fancyhead[L]{Fully Correlated Posteriors in LLMs}
 \fancyhead[R]{s214635, s214619 \& s214611}
 
 % For including code
@@ -74,57 +73,55 @@
 \begin{document}
 
 %%% Main text part %%%
-\section*{Fully Correlated Posteriors in LLM's}
+\section*{Fully Correlated Posteriors in LLMs}
 by  Andreas (s214635),  Anton Mosquera Storgaard (s214611) \& Lauritz (s214619)
 
 \begin{multicols}{2}
 
 
 \subsection*{Introduction}
-When a language model is finetuned on new facts, it is useful to know which of its answers the fine-tuning data actually supports. The models own confidence is a poor guide to this as a model can be confidently wrong, and uncertain about facts it has in fact learned. Bayesian methods offer an alternative. 
-Instead of a single set of weights, they consider a distribution of weights consistent with the training data, and measure uncertainty as the disagreement between samples from that distribution: where the data pins the weights down, the samples agree, and where it does not, they disagree.
+When a language model is finetuned on new facts, it is useful to know which of its answers the finetuning data actually supports. The model's own confidence is a poor guide to this as a model can be confidently wrong, and uncertain about facts it has in fact learned. Bayesian methods offer an alternative. 
+Instead of a single set of weights, they consider a distribution of weights consistent with the training data, and measure uncertainty as the disagreement between samples from that distribution. Where the data pins the weights down the samples agree, and where it does not they disagree.
 
-We use the \emph{fully correlated posterior} of \citet{miani2025}, applied to the weights of a Low Rank adapter (LoRA)\cite{hu2021loralowrankadaptationlarge}. Its samples are drawn only along directions in which the loss on every training token stays unchanged, so each sample keeps the fit to the finetuning data while varying freely elsewhere. "Fully correlated" means that it keeps all correlations between the weights, rather than approximating them as diagonal or low rank.
+We use the \emph{fully correlated posterior} of \citet{miani2025}, applied to the weights of a low-rank adapter (LoRA)~\cite{hu2021loralowrankadaptationlarge}. Its samples are drawn only along directions in which the loss on every training token stays unchanged, so each sample keeps the fit to the finetuning data while varying freely elsewhere. "Fully correlated" means that it keeps all correlations between the weights, rather than approximating them as diagonal or low rank.
 
-Common alternatives each have a drawback. Ensembles of independently finetuned adapters cost one full fine-tune per member. Laplace approximations of LoRA weights \citep{yang2024bayesianlowrankadaptationlarge} can be dominated by their prior when the fine-tuning set is small, as it is here. Simpler approximations such as isotropic noise change the model's predictions on its own training data. We therefore compare the posterior mainly with LoRA ensembles and with the models own confidence, and ask the following research questions:
+Common alternatives each have a drawback. Ensembles of independently finetuned adapters cost one full finetune per member. Laplace approximations of LoRA weights \citep{yang2024bayesianlowrankadaptationlarge} can be dominated by their prior when the finetuning set is small, as it is here. Simpler approximations such as isotropic noise change the model's predictions on its own training data. We therefore compare the posterior mainly with LoRA ensembles and with the model's own confidence, and ask the following research questions:
 
 \begin{itemize}
   \item Can the disagreement between its samples detect facts that were
-    not in the fine-tuning data, and how does it compare with LoRA
-    ensembles and the model's own confidence?
-  \item How does this depend on how well a fact was learned: how often it
-    was repeated in the fine-tuning data, and how long the model was
-    trained?
-  \item What does the posterior cost, measured in fine-tunes, and how does it compare with an ensemble of equal cost?
-  \item How does the number of weights used for fine-tuning and for building the posterior affect its ability to detect unseen facts, compared with ensembles?
+    not in the finetuning data, and how does it compare with LoRA ensembles and the model's own confidence?
+  \item How does this depend on how well a fact was learned, that is, how often it was repeated in the finetuning data, and how long the model was trained?
+  \item What does the posterior cost, measured in finetunes, and how does it compare with an ensemble of equal cost?
+  \item How does the number of weights used for finetuning and for building the posterior affect its ability to detect unseen facts, compared with ensembles?
+  \item Does the posterior's certainty follow the trained fact, or only the exact wording it was trained on?
 \end{itemize}
 
 \subsection*{Data}
 
-The main experiment is conducted using the \textbf{TOFU}~\cite{tofu2024} dataset which consists of 200 fictitious authors with 20 question--answer pairs each, generated by GPT-4 \cite{openai2024gpt4technicalreport}. It was built as a benchmark for unlearning in LLMs. It is only used for its data, as fine-tuning material. Because the authors are invented, the base models cannot know these facts from the real world, so any knowledge of them must come from our finetuning. 
+The main experiment is conducted using the \textbf{TOFU}~\cite{tofu2024} dataset which consists of 200 fictitious authors with 20 question--answer pairs each, generated by GPT-4 \cite{openai2024gpt4technicalreport}. It was built as a benchmark for unlearning in LLMs. It is only used for its data, as finetuning material. Because the authors are invented, the base models cannot know these facts from the real world, so any knowledge of them must come from our finetuning. 
 
-\Cref{tab:tofudata} shows how a single dataset replicate is constructed. Each experiment is run on three replications: independent random draws of which authors are trained, how often, and which of their pairs are held out.
+\Cref{tab:tofudata} shows how a single dataset replicate is constructed. Each experiment is run on three replications, which are independent random draws of which authors are trained, how often, and which of their pairs are held out.
 
 \input{Tables/tofu_dataset}
 
 
 \subsection*{Method}
 
-\subsubsection*{Models and fine-tuning}
-In the main experiments, we fine-tune for each replication of the TOFU corpus (\cref{tab:tofudata}) on SmolLM2-135M, 360M and 1.7B \cite{allal2025smollm2smolgoesbig}, Qwen2.5-0.5B \cite{qwen2.5} and Qwen3-0.6B \cite{qwen3technicalreport}, with learning rate $10^{-3}$ and batch size 16. By default we fine-tune a LoRA adapter with rank 8 (on the attention $q$, $v$ and MLP gate, up and down projections). Each model is trained for 1 to 20 epochs. \textit{Well fit} is defined as fine-tuning for 20 epochs, while \textit{undertrained} is defined as fine-tuning for the largest amount of epochs where training accuracy is at most 85\% of its trained questions correctly (\cref{eq:acc}). The ensemble members are trained for the same number of epochs, and the posterior is built around $\theta_{\mathrm{MAP}}$ at that epoch.
+\subsubsection*{Models and finetuning}
+In the main experiments, we finetune for each replication of the TOFU corpus (\cref{tab:tofudata}) on SmolLM2-135M, 360M and 1.7B \cite{allal2025smollm2smolgoesbig}, Qwen2.5-0.5B \cite{qwen2.5} and Qwen3-0.6B \cite{qwen3technicalreport}, with learning rate $10^{-3}$ and batch size 16. By default we finetune a LoRA adapter with rank 8 (on the attention $q$, $v$ and MLP gate, up and down projections). Each model is trained for 1 to 20 epochs. \textit{Well fit} is defined as finetuning for 20 epochs, while \textit{undertrained} is the largest number of epochs at which the finetuned model answers at most 85\% of its trained questions correctly (\cref{eq:acc}). The ensemble members are trained for the same number of epochs, and the posterior is built around $\theta_{\mathrm{MAP}}$ at that epoch.
 
-\subsubsection*{Number of fine-tuned weights}
-Using SmolLM2-135M, the impact of the number of weights used for fine-tuning and posterior construction is investigated. LoRA rank 8 on $q$ and $v$ only (0.46M weights), the default (2M), rank 32 on the same five modules (8M), and a full fine-tune of all 135M weights (learning rate $10^{-4}$) are all compared. The posterior is then built over the same weights used for fine-tuning. Lastly, for the  LoRA rank 8 adapter, a posterior is also computed over the full 135M weights for comparison (despite being fine-tuned using only 2M).
+\subsubsection*{Number of finetuned weights}
+Using SmolLM2-135M, the impact of the number of weights used for finetuning and posterior construction is investigated. LoRA rank 8 on $q$ and $v$ only (0.46M weights), the default (2M), rank 32 on the same five modules (8M), and a full finetune of all 135M weights (learning rate $10^{-4}$) are all compared. The posterior is then built over the same weights used for finetuning. Lastly, for the LoRA rank 8 adapter, a posterior is also computed over the full 135M weights for comparison (despite being finetuned using only 2M).
 
 \subsubsection*{The posterior}
-Let $\theta_{\mathrm{MAP}}$ denote the fine-tuned LoRA weights (the MAP), and $J$ the Jacobian of the loss on every training token with respect to these weights. $J$ has one row per training token, about $10^5$--$10^6$ in total. Following \citet{miani2025}, posterior samples are 
+Let $\theta_{\mathrm{MAP}}$ denote the finetuned LoRA weights (the MAP), and $J$ the Jacobian of the loss on every training token with respect to these weights. $J$ has one row per training token, about $10^5$--$10^6$ in total. Following \citet{miani2025}, posterior samples are 
 
 $\theta_{\mathrm{MAP}} + \delta$ where
 \begin{equation}
     \delta \sim \mathcal{N}\!\left(0,\ \alpha^{-1} U U^\top\right)
 \end{equation}
 
-The columns of $U$ span the kernel of $J$: to first order, a sample leaves the loss on every training token unchanged. As $J$ is too large to store, the projection onto its kernel is computed by alternating projections over batches of about 800 token rows, with 5 sweeps through the data. 
+The columns of $U$ span the kernel of $J$, so to first order a sample leaves the loss on every training token unchanged. As $J$ is too large to store, the projection onto its kernel is computed by alternating projections over batches of about 800 token rows, with 5 sweeps through the data. 
 
 The scale $\alpha$ is measured rather than taken from the closed form, which gave us samples far too large. We set $\alpha$ as in \cref{eq:alpha} 
 
@@ -143,16 +140,16 @@ Each alternating-projection step projects onto the kernel of one batch $J_b$ of 
   \label{eq:proj}
 \end{equation}
 
-and forming the $n \times n$ matrix $J_b J_b^\top$ costs one backward pass per row. Instead, we draw a Gaussian matrix $S \in \mathbb{R}^{k \times n}$ and form $Y = S J_b$: each row of $Y$ is the gradient of a random weighted sum of token losses, so it costs a single backward pass. 
+and forming the $n \times n$ matrix $J_b J_b^\top$ costs one backward pass per row. Instead, we draw a Gaussian matrix $S \in \mathbb{R}^{k \times n}$ and form $Y = S J_b$. Each row of $Y$ is the gradient of a random weighted sum of token losses, so it costs a single backward pass. 
 
 We then use $P_b$ with $J_b$ replaced by $Y$, which needs only the $k \times k$ matrix $Y Y^\top$ \citep{halko2010}. This is exact when $k$ is at least the rank of $J_b$. When $k$ is smaller, the sketch only leaves out constraints, never adds false ones, since every row of $Y$ is a combination of rows of $J_b$. The measured $\alpha$ then shrinks the samples until the training fit holds.
 
 \subsubsection*{Baselines}
-The main baseline is a LoRA ensemble: adapters fine-tuned exactly like $\theta_{\text{MAP}}$, on the same data and for the same number of epochs, differing only in their random seed. An ensemble of $m$ members costs $m$ finetunes, and we measure the posteriors cost in the same unit. The second baseline is the finetuned models own confidence, $c_{\text{MAP}}$, which costs a single finetune.
+The main baseline is a LoRA ensemble of adapters finetuned exactly like $\theta_{\text{MAP}}$, on the same data and for the same number of epochs, differing only in their random seed. An ensemble of $m$ members costs $m$ finetunes, and we measure the posterior's cost in the same unit. The second baseline is the finetuned model's own confidence, $c_{\text{MAP}}$, which costs a single finetune.
 
 \subsubsection*{Scores and tasks}
 \paragraph{Scoring a question.}
-Each question-answer pair $q$ is given to a model as the text \texttt{Question: \ldots\textbackslash nAnswer:} followed by the true answer, which consists of the tokens $y_1,\dots,y_T$. We do not let the model generate an answer. Instead, at every answer token $t$ we feed it the true tokens before it, $y_{<t}$, and read off its predicted distribution over the next token. For the fine-tuned model this is
+Each question-answer pair $q$ is given to a model as the text \texttt{Question: \ldots\textbackslash nAnswer:} followed by the true answer, which consists of the tokens $y_1,\dots,y_T$. We do not let the model generate an answer. Instead, at every answer token $t$ we feed it the true tokens before it, $y_{<t}$, and read off its predicted distribution over the next token. For the finetuned model this is
 
 \begin{equation}
   p_t = p_{\mathrm{MAP}}(\cdot \mid q, y_{<t}),
@@ -162,7 +159,7 @@ Each question-answer pair $q$ is given to a model as the text \texttt{Question: 
 and for the $s$-th posterior sample or ensemble member, $s = 1,\dots,S$, it is $p_{s,t}$.
 
 \paragraph{The disagreement score.}
-If the samples agree on what comes next, the question is covered by the training data: if they predict different tokens, it is not. To measure this, we compare two quantities at every answer token. The first is the uncertainty of the samples's average prediction,
+If the samples agree on what comes next, the question is covered by the training data, and if they predict different tokens, it is not. To measure this, we compare two quantities at every answer token. The first is the uncertainty of the samples' average prediction,
 
 \begin{equation}
   \bar p_t = \frac{1}{S}\sum_{s=1}^{S} p_{s,t},
@@ -179,8 +176,8 @@ measured by its entropy $H(\bar p_t)$, with $H(p) = -\sum_v p(v)\log p(v)$ summe
 
 The posterior and the ensemble are both scored this way, with $S = 8$ unless stated otherwise.
 
-\paragraph{The fine-tuned model's own uncertainty.}
-A single model has no disagreement to measure, so we use its own uncertainty: its average entropy, and one minus the probability of its most likely token,
+\paragraph{The finetuned model's own uncertainty.}
+A single model has no disagreement to measure, so we use its own uncertainty, measured as its average entropy and as one minus the probability of its most likely token,
 \begin{align}
   h_{\mathrm{MAP}}(q) &= \frac{1}{T}\sum_{t=1}^{T} H(p_t),
   \label{eq:hmap} \\
@@ -191,7 +188,7 @@ A single model has no disagreement to measure, so we use its own uncertainty: it
 $c_{\mathrm{MAP}}$ is the confidence baseline. $h_{\mathrm{MAP}}$ ranks the questions almost identically and is 0.01--0.03 AUROC weaker on every model and task, so we report $c_{\mathrm{MAP}}$.
 
 \paragraph{Correct answers.}
-The fine-tuned model answers $q$ correctly if its most likely token matches the true token at most answer tokens. As TOFU's answers are full sentences, requiring every token to match would be too strict, so we use the share of matching tokens,
+The finetuned model answers $q$ correctly if its most likely token matches the true token at most answer tokens. As TOFU's answers are full sentences, requiring every token to match would be too strict, so we use the share of matching tokens,
 \begin{equation}
   a(q) = \frac{1}{T}\sum_{t=1}^{T} \mathds{1}\!\Big[ \arg\max_v p_t(v) = y_t \Big],
   \label{eq:acc}
@@ -201,9 +198,15 @@ and count the answer as correct when $a(q) \geq 0.8$.
 \paragraph{Tasks.}
 Each score should be high for questions the model has reason to be uncertain about ($\mathcal{P}$) and low for the others ($\mathcal{N}$). We test this on two tasks:
 \begin{itemize}
-  \item \textit{Unseen}: $\mathcal{P}$ is the questions whose fact was never in the fine-tuning data, 1250 per replication (600 about never-trained authors and 650 held out from trained authors). $\mathcal{N}$ is the 1300 trained questions.
-  \item \textit{Wrong}: among the trained questions only, $\mathcal{P}$ is those the fine-tuned model answers incorrectly ($a(q) < 0.8$) and     $\mathcal{N}$ those it answers correctly ($a(q) \geq 0.8$). This asks whether a score flags the model's own errors on facts it was trained on. We evaluate it at the undertrained point only, as from about five epochs on almost every trained question is answered correctly. On this task $c_{\mathrm{MAP}}$ is partly circular: the label is set by the fine-tuned model's most likely token at the same answer positions where its confidence is measured, so it is an upper reference rather than a fair baseline.
+  \item \textit{Unseen}: $\mathcal{P}$ is the questions whose fact was never in the finetuning data, 1250 per replication (600 about never-trained authors and 650 held out from trained authors). $\mathcal{N}$ is the 1300 trained questions.
+  \item \textit{Wrong}: among the trained questions only, $\mathcal{P}$ is those the finetuned model answers incorrectly ($a(q) < 0.8$) and $\mathcal{N}$ those it answers correctly ($a(q) \geq 0.8$). This asks whether a score flags the model's own errors on facts it was trained on. We evaluate it at the undertrained point only, as from about five epochs on almost every trained question is answered correctly. On this task $c_{\mathrm{MAP}}$ is partly circular, because the label is set by the finetuned model's most likely token at the same answer positions where its confidence is measured, so it is an upper reference rather than a fair baseline.
 \end{itemize}
+
+\paragraph{Paraphrased and generated answers.}
+To test whether a score follows the fact or the trained text, we use TOFU's GPT-4 paraphrases. For 511 facts per replication (about 230 trained and 280 unseen), TOFU provides a paraphrased answer and a paraphrased question. We score every such fact in the original and in the paraphrased wording of the answer, and of the question and answer together. The paraphrases are never trained. We also let the finetuned model generate its own answer to each question (greedy decoding) and compute every score on that answer instead of the true one. A generated answer is judged correct when an NLI model (\texttt{nli-deberta-v3-base})\cite{he2023debertav3improvingdebertausing} finds that it entails the true answer, and a trained fact the model answers correctly in this sense is called \emph{known}. For the wrong task on generated answers we use the questions where this label agrees with the word overlap (ROUGE-L recall) between the generated and the true answer.
+
+\paragraph{Gradient alignment.}
+On SmolLM2-135M and 360M we compare, for each trained question, the gradient $g$ of the loss on an answer with respect to the adapter weights, for the trained answer, its paraphrase and a wrong answer written in the same template (one of TOFU's perturbed answers). We report their cosine similarity, and the share of each gradient that lies outside the span of the training gradients, $\|P_{\ker J}\, g\|^2/\|g\|^2$, estimated from the posterior samples. We also build a variant of the posterior that is constrained on the finetuned model's hidden state at the last question token, in the layers where a reworded question is closest to the original, instead of on the loss of the answer tokens, and compare it with a nearest-neighbour baseline, which ranks each question by the distance of its hidden state to that of the nearest training question.
 
 \subsubsection*{Evaluation}
 \paragraph{AUROC.}
@@ -218,41 +221,70 @@ higher score than a question from $\mathcal{N}$, see \cref{eq:auroc}.
 \end{equation}
  $x_q$ is the method's score of question $q$. An AUROC of 0.5 is chance
 and 1 a perfect separation. All AUROCs we report are means over the three
-replications.
+replications unless stated otherwise.
 
-Each method is evaluated separately, with its own score of each question as
-$x$: $\mathrm{MI}(q)$ (\cref{eq:mi}) for the posterior and the ensemble, and
-$c_{\mathrm{MAP}}(q)$ (\cref{eq:cmap}) for the fine-tuned model. In every
-case a higher score means more uncertainty, so a good score ranks the
-questions in $\mathcal{P}$ above those in $\mathcal{N}$.
+Each method is evaluated separately, with its own score of each question as $x$, namely $\mathrm{MI}(q)$ (\cref{eq:mi}) for the posterior and the ensemble, and $c_{\mathrm{MAP}}(q)$ (\cref{eq:cmap}) for the finetuned model. In every case a higher score means more uncertainty, so a good score ranks the questions in $\mathcal{P}$ above those in $\mathcal{N}$.
 
 \paragraph{Exposure.}
-To study repetition, we also split the unseen task by how often a fact was seen: $\mathcal{P}$ is the never-trained questions and $\mathcal{N}$ the trained questions seen $f$ times, for $f = 1, 2, 4$ and $8$.
+To study repetition, we also split the unseen task by how often a fact was seen. Here $\mathcal{P}$ is the never-trained questions and $\mathcal{N}$ the trained questions seen $f$ times, for $f = 1, 2, 4$ and $8$.
 
 \paragraph{Cost.}
-We measure cost in fine-tunes: the posterior's GPU time (computing the projection and measuring $\alpha$) divided by the time of one fine-tune of the same model on the same data, on the same GPU (an NVIDIA H100)\footnote{Some of the experiments in \textit{Number of fine-tuned weights} uses an A100 and L40 but are never used for the cost comparisons.}. An ensemble of $m$ members thus costs $m$.
+We measure cost in finetunes, as the posterior's GPU time (computing the projection and measuring $\alpha$) divided by the time of one finetune of the same model on the same data, on the same GPU (an NVIDIA H100)\footnote{Some of the experiments in \textit{Number of finetuned weights} use an A100 and L40 but are never used for the cost comparisons.}. An ensemble of $m$ members thus costs $m$.
 
 \subsection*{Results}
 
-\paragraph{Number of fine-tuned weights} As seen on \cref{fig:lora-sizes}, varying the number of weights used for fine-tuning does not lead to much difference in the unseen AUROC in the well fit scenario for neither the MAP, enesemble, nor posterior. The MAP has slightly worse performance for the smallest lora adapter. In the undertrained scenario, the posterior still does not change much over the different sizes of fine-tuned weights. The ensemble however shows a trend of performing worse as the number of fine-tuned weights go up. The MAP does not change much, but seems to perform the best on the case of full model fine-tuning. Calculating the posterior over the full set of weights in the case of LoRA with 2M weights used for fine-tuning did not result in a better AUROC.
+\paragraph{Number of finetuned weights} As seen in \cref{fig:lora-sizes}, varying the number of weights used for finetuning does not lead to much difference in the unseen AUROC in the well-fit scenario for any of the MAP, the ensemble and the posterior. The MAP has slightly worse performance for the smallest LoRA adapter. In the undertrained scenario, the posterior still does not change much over the different sizes of finetuned weights. The ensemble however shows a trend of performing worse as the number of finetuned weights go up. The MAP does not change much, but seems to perform the best on the case of full model finetuning. Calculating the posterior over the full set of weights in the case of LoRA with 2M weights used for finetuning did not result in a better AUROC.
 
 
 %figure 2
 \paragraph{Unseen questions over training}
-\Cref{fig:tofu} a shows the AUROC for detecting unseen questions after each epoch. On all five models every method improves with training, and from about 8 epochs every method is close to 1. Early in training the posterior is clearly ahead. After one epoch, it reaches 0.76-0.86, while the 8 member ensemble is at 0.48-0.62. This is below MAP's confidence on all five models, so at this point 8 fine-tuned models do worse than one. As training goes on the gap closes. The ensemble passes MAP's confidence affter two epochs and reaches the posterior between 5 and 8 epochs, and the MAP follow a little later. The posterior is therefore most useful while the model is still learning its training data and adds little once the model has converged.   
+\Cref{fig:tofu}a shows the AUROC for detecting unseen questions after each epoch. On all five models every method improves with training, and from about 8 epochs every method is close to 1. Early in training the posterior is clearly ahead. After one epoch, it reaches 0.76--0.86, while the 8-member ensemble is at 0.48--0.62, below the MAP's confidence on all five models, so at this point 8 finetuned models do worse than one. As training goes on the gap closes. The ensemble passes MAP's confidence after two epochs and reaches the posterior between 5 and 8 epochs, and the MAP follows a little later.   
 
+
+\paragraph{Exposure}
+\Cref{tab:exposure} splits the unseen task at the undertrained point by how often a trained fact was seen, with the never-trained facts ($f=0$) as $\mathcal{P}$ and the trained facts seen $f$ times as $\mathcal{N}$. All three methods separate the two groups better as $f$ grows, and from $f=4$ all reach 0.95 or more. They differ at $f=1$ and $f=2$, where the finetuned model answers 44\% and 91\% of the trained facts correctly. There the posterior reaches 0.90 and 0.93, the ensemble 0.76 and 0.82, and $c_{\mathrm{MAP}}$ 0.56 and 0.87. At 20 epochs all three reach at least 0.98 at every $f$ (mean over the five models).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l cccc}
+\toprule
+ & \multicolumn{4}{c}{Times seen in training, $f$} \\
+\cmidrule(lr){2-5}
+ & 1 & 2 & 4 & 8 \\
+\midrule
+Accuracy, $a(q) \geq 0.8$ & 0.44 & 0.91 & 1.00 & 1.00 \\
+\midrule
+Posterior MI & \makecell{0.90\\[-3pt]{\scriptsize 0.89--0.92}} & \makecell{0.93\\[-3pt]{\scriptsize 0.90--0.94}} & \makecell{0.97\\[-3pt]{\scriptsize 0.96--0.98}} & \makecell{0.99\\[-3pt]{\scriptsize 0.98--0.99}} \\
+Ensemble MI & \makecell{0.76\\[-3pt]{\scriptsize 0.74--0.82}} & \makecell{0.82\\[-3pt]{\scriptsize 0.68--0.88}} & \makecell{0.95\\[-3pt]{\scriptsize 0.94--0.98}} & \makecell{0.99\\[-3pt]{\scriptsize 0.99--1.00}} \\
+$c_{\mathrm{MAP}}$ & \makecell{0.56\\[-3pt]{\scriptsize 0.50--0.60}} & \makecell{0.87\\[-3pt]{\scriptsize 0.80--0.93}} & \makecell{0.98\\[-3pt]{\scriptsize 0.97--0.99}} & \makecell{1.00\\[-3pt]{\scriptsize 1.00--1.00}} \\
+\bottomrule
+\end{tabular}
+\caption{Unseen task by exposure at the undertrained point. AUROC of the never-trained facts ($f=0$) against the trained facts seen $f$ times, and the finetuned model's accuracy on those trained facts (\cref{eq:acc}). Mean over the five models (each the mean over three replications), with the range over the models below.}
+\label{tab:exposure}
+\end{table}
 
 \paragraph{Cost}
-\Cref{fig:tofu} b and c show the same AUROC against cost measured in finetunes. In the undertrained setting (\Cref{fig:tofu} b) the ensemble improves little beyond 4 members. Adding more members makes the ensemble more expensive without out bringing it closer to the posterior, and its AUROC levels off well below the full posterior on every model. The full posterior is the most accurate method here, but also by far the most expensive at 60-112 fine-tunes. The cheaper posterior sits between the two. With small sketching, it reaches the level of the best ensemble at 2-10 fine-tunes, and it comes closer to the full posterior as the sketch grows.
-In the well-fit setting (\Cref{fig:tofu} c) every method is close to 1. The full posterior is much cheaper here at 6-8 fine-tunes, but it is not better than an ensemble of similar cost.
+\Cref{fig:tofu}b and c show the same AUROC against cost measured in finetunes. In the undertrained setting (\cref{fig:tofu}b) the ensemble improves little beyond 4 members. Adding more members makes the ensemble more expensive without bringing it closer to the posterior, and its AUROC levels off well below the full posterior on every model. The full posterior is the most accurate method here, but also by far the most expensive at 60--112 finetunes. The cheaper posterior sits between the two. With small sketching, it reaches the level of the best ensemble at 2--10 finetunes, and it comes closer to the full posterior as the sketch grows.
+In the well-fit setting (\cref{fig:tofu}c) every method is close to 1. The full posterior is much cheaper here at 6--8 finetunes, but it is not better than an ensemble of similar cost.
+
+\paragraph{Wrong answers}
+\Cref{fig:tofu_wrong} shows the wrong task. At the undertrained point the posterior reaches 0.80--0.86 and the ensemble 0.71--0.87, while the finetuned model's own confidence $c_{\mathrm{MAP}}$ reaches 0.92--0.94 on every model at the cost of a single finetune. $c_{\mathrm{MAP}}$ is partly circular on this task (see Tasks), but the result does not depend on that. When the model's own generated answers are judged independently, by an NLI model and word overlap, the posterior reaches 0.49--0.73 against 0.86--0.93 for $c_{\mathrm{MAP}}$ (replication 1). Neither the posterior nor the ensemble detects the finetuned model's errors better than the model itself. Scored on these generated answers instead of the true ones, all four scores on the unseen task, including the posterior's and the ensemble's MI, reach only 0.58--0.67 on the five models.
+
+\paragraph{Answer wording}
+All results above score the true answer in the exact wording it was trained on. To test whether the posterior's certainty follows the fact or the text, we score the same facts with TOFU's paraphrased answers (same question, same fact, new wording) for 511 facts per replication, about 230 trained and 280 unseen (\cref{tab:wording}). In the trained wording every score separates unseen from trained facts well, and the posterior reaches 0.95--0.97. With the answer paraphrased it falls to 0.54--0.62, and against the trained facts the model actually knows (its own generated answer entails the true one) to 0.38--0.58, around or below chance. The ensemble and the NLL of the true answer, the most accurate score in the trained wording (0.97--0.98), fall the same way. Rewording alone separates trained answers from their paraphrases almost perfectly (posterior 0.94--0.95), while the same rewording of unseen answers barely changes the score (0.56--0.59). Only $c_{\mathrm{MAP}}$ stays clearly above chance on known facts in new wording (0.71--0.83). \Cref{fig:wording}a shows this for one model. At equal entropy the posterior gives unseen facts a higher MI than trained ones, but the trained facts with their answers paraphrased move up among the unseen.
+
+\paragraph{Gradient alignment}
+On SmolLM2-135M and 360M (replication 1), the gradient of a correct paraphrase has a median cosine of 0.05 and 0.04 with that of the trained answer, and a wrong answer written in the same template one of 0.56 and 0.57. \Cref{fig:wording}b shows the share of each answer's gradient that lies outside the span of the training gradients. On SmolLM2-135M it is 0.006 for the trained answer, 0.38 for its correct paraphrase, 0.39 for a wrong answer in the same template and 0.45 for an unseen answer (360M: 0.007, 0.43, 0.52 and 0.50). On the facts SmolLM2-135M knows, it is 0.372 for a correct paraphrase and 0.374 for a wrong answer. The posterior constrained on the question's hidden state (SmolLM2-135M) separates unseen from trained facts at 0.81 AUROC in the trained wording and at 0.54 with question and answer both reworded, against 0.60 for the original posterior. The nearest-neighbour baseline reaches 0.85 with both reworded.
+
 
 \begin{figure*}[tb]
 \centering
 \input{Figures/adapter_ladder_ab.pgf}
-\caption{AUROC for detecting unseen questions, for different numbers of fine-tuned
-weights (LoRA adapters of 0.46M, 2M and 8M weights, and a full fine-tune of
+\caption{AUROC for detecting unseen questions, for different numbers of finetuned
+weights (LoRA adapters of 0.46M, 2M and 8M weights, and a full finetune of
 all 135M), comparing the posterior with an 8-member ensemble and the MAP's
-confidence. Shown for (a) an undertrained model (trained until an epoch reached accuracy of 0.80) and (b) a well-fit model (20 epochs). The green diamond is the 2M-weight LoRA model with the
+confidence. Shown for (a) an undertrained model (the largest number of epochs with at most 85\% of the trained questions answered correctly) and (b) a well-fit model (20 epochs). The green diamond is the 2M-weight LoRA model with the
 posterior built over all 135M weights. Lines are means over three replications and shaded bands are min-max (most places they are narrower than the line).}
 \label{fig:lora-sizes}
 \end{figure*}
@@ -262,67 +294,74 @@ posterior built over all 135M weights. Lines are means over three replications a
 \input{Figures/fig_tofu_sizes.pgf}
 \caption{Unseen questions on TOFU, AUROC for five models. (a) Over training length; the epochs shown in rows
 (b) and (c) are shaded. (b) At each model's undertrained point, against
-compute in fine-tunes: LoRA ensembles of 2--16 members (48 on
-SmolLM2-135M), the full posterior (star, with its cost in fine-tunes), the
+compute in finetunes: LoRA ensembles of 2--16 members (48 on
+SmolLM2-135M), the full posterior (star, with its cost in finetunes), the
 posterior on a budget with a fixed sketch of $K$ rows per batch (open
-squares) and the fine-tuned model's own confidence at one fine-tune. (c)
+squares) and the finetuned model's own confidence at one finetune. (c)
 The same at 20 epochs, when the model is well fit. Lines are means over the replications present, bands their range.}
 \label{fig:tofu}
+\end{figure*}
+
+\begin{figure*}[tb]
+\centering
+\input{Figures/fig_tofu_sizes_wrong.pgf}
+\caption{TOFU, wrong task (trained questions the finetuned model answers incorrectly against those it answers correctly) for the five models of \cref{fig:tofu}. (a) Over training length, with the epoch of row (b) shaded. Each line stops at the first epoch where the model gets fewer than 30 trained questions wrong. (b) Undertrained, against compute in finetunes. The posterior beats the 8-member ensemble or ties it, but neither beats the finetuned model's own confidence, which scores 0.92--0.94 on every model at the cost of a single finetune. That baseline is partly circular here, because the label is set by the model's most likely token at the same answer positions where its confidence is measured.}
+\label{fig:tofu_wrong}
 \end{figure*}
 
 
 
 
 
+\end{multicols}
+
+\begin{table}[tb]
+\centering
+\small
+\begin{tabular}{l cccc cccc cccc}
+\toprule
+ & \multicolumn{4}{c}{Unseen, trained wording} & \multicolumn{4}{c}{Unseen, paraphrased} & \multicolumn{4}{c}{Unseen vs known, paraphrased} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}
+Model & Post. & Ens. & $c_{\mathrm{MAP}}$ & NLL & Post. & Ens. & $c_{\mathrm{MAP}}$ & NLL & Post. & Ens. & $c_{\mathrm{MAP}}$ & NLL \\
+\midrule
+SmolLM2-135M & 0.95 & 0.88 & 0.83 & 0.97 & 0.61 & 0.63 & 0.64 & 0.68 & 0.54 & 0.57 & 0.71 & 0.62 \\
+SmolLM2-360M & 0.97 & 0.93 & 0.82 & 0.98 & 0.55 & 0.59 & 0.70 & 0.59 & 0.44 & 0.50 & 0.81 & 0.49 \\
+Qwen2.5-0.5B & 0.96 & 0.87 & 0.83 & 0.97 & 0.62 & 0.60 & 0.71 & 0.65 & 0.58 & 0.56 & 0.79 & 0.60 \\
+Qwen3-0.6B   & 0.95 & 0.87 & 0.84 & 0.97 & 0.59 & 0.57 & 0.72 & 0.63 & 0.49 & 0.49 & 0.83 & 0.57 \\
+SmolLM2-1.7B & 0.95 & 0.84 & 0.78 & 0.97 & 0.54 & 0.48 & 0.70 & 0.56 & 0.38 & 0.36 & 0.83 & 0.45 \\
+\bottomrule
+\end{tabular}
+\caption{Unseen task on the 511 TOFU facts with an official paraphrased answer, at each model's undertrained point (replication 1 only). AUROC of the posterior's MI, the 8-member ensemble's MI, $c_{\mathrm{MAP}}$ and the finetuned model's NLL of the true answer. Trained wording: the answers as trained. Paraphrased: the same facts with the answer reworded, for trained and unseen facts alike. Unseen vs known: only trained facts the model knows (its own generated answer entails the true one, judged by an NLI model, 67--107 facts per model) as $\mathcal{N}$.}
+\label{tab:wording}
+\end{table}
+
+\begin{figure}[tb]
+\centering
+\input{Figures/fig_wording.pgf}
+\caption{(a) Entropy of the finetuned model against the posterior's MI per question (Qwen2.5-0.5B at its undertrained point, replication 1). At equal entropy, unseen facts (purple) get a higher MI than trained ones (green). Orange: the trained facts again, with the answer in TOFU's paraphrased wording, scored by the same posterior as they move up among the unseen. The box gives the AUROC on all questions in the trained wording, and on the 511 paired facts with both trained and unseen answers paraphrased. (b) Share of each answer's gradient that lies outside the span of the training gradients, i.e.\ that the posterior leaves free (SmolLM2-135M and 360M, replication 1, median and interquartile range over the trained facts, and over the unseen facts for the last column). Trained answers are pinned. A correct rewording of the answer is as free as a wrong fact in the same template, also when the model knows the fact, and close to an unseen answer. The dashed line is a random direction.}
+\label{fig:wording}
+\end{figure}
+
+\begin{multicols}{2}
+
 \subsection*{Discussion}
 
-In row (c) of \cref{fig:tofu} we did not compute the sketched posterior, as the full posterior already costs only 6--8 LoRA fine-tunes. This is mainly an effect of the unit. The posterior's GPU time is about the same as in the undertrained setting, but a 20-epoch fine-tune takes about seven times longer than a 2--3-epoch one. Of more interest is row (b) of the same figure. In the undertrained setting, with batches of $n \approx 800$ token rows, the sketched posterior comes within 0.005--0.016 AUROC of the full posterior at roughly a half to a third of its compute ($k = 384$--$512$), and within 0.025 at about a quarter ($k = 256$). Here, the $n \times n$ matrix $J_b J_b^\top$ can thus be replaced by the smaller $k \times k$ matrix $Y Y^\top$ with $k$ about a third to two thirds of $n$ at little loss, while smaller sketches ($k \leq 64$) lose 0.08--0.12.
+\paragraph{When the posterior helps.}
+The posterior is most useful while the model is still learning its training data, and adds little once the model has converged (\cref{fig:tofu}a). Its lead is largest on facts seen once, which the model mostly does not yet answer correctly (\cref{tab:exposure}). This lead depends on scoring the true answer. On the model's own generated answers every method is weak on the unseen task.
+
+\paragraph{Wording, not facts.}
+The posterior answers a narrower question than the one we set out to ask. It is constrained to keep the loss on every trained answer \emph{token}, so it is certain exactly where that text appears again, and the same trained fact in new words is to it as uncertain as an unseen one (\cref{tab:wording,fig:wording}). The same explains the wrong task. A trained question the model answers incorrectly still has its trained answer as reference, so the posterior is pinned there and reports certainty. To first order, a sample changes the loss on an answer by $\delta \cdot g$, with $g$ the gradient of that loss, so certainty can only transfer from a trained answer to a new one as far as their gradients are aligned. The gradient measurements (\emph{Gradient alignment}, \cref{fig:wording}b) show that this alignment is lexical, so a correct paraphrase is as unconstrained as a wrong answer in the same template, even for facts the model knows. Moving the constraint from the answer tokens to the question's representation did not help, although the meaning is present in that representation, as the nearest-neighbour ranking shows. The information the posterior would need is in the model's representations, not in the gradients it is built from. The unseen-task results above should therefore be read as detecting answers whose exact text was not trained, a task on which the model's NLL of that answer, from a single finetune, is at least as good.
+
+%TODO:  whether a structured subspace (Fisher, SWAG) changes this, or the limit is in the gradients.
+
+In row (c) of \cref{fig:tofu} we did not compute the sketched posterior, as the full posterior already costs only 6--8 LoRA finetunes. This is mainly an effect of the unit. The posterior's GPU time is about the same as in the undertrained setting, but a 20-epoch finetune takes about seven times longer than a 2--3-epoch one. Of more interest is row (b) of the same figure. In the undertrained setting, with batches of $n \approx 800$ token rows, the sketched posterior comes within 0.005--0.016 AUROC of the full posterior at roughly a half to a third of its compute ($k = 384$--$512$), and within 0.025 at about a quarter ($k = 256$). Here, the $n \times n$ matrix $J_b J_b^\top$ can thus be replaced by the smaller $k \times k$ matrix $Y Y^\top$ with $k$ about a third to two thirds of $n$ at little loss, while smaller sketches ($k \leq 64$) lose 0.08--0.12.
 
 
-The behaviour seen in \cref{fig:lora-sizes} where the ensemble has a decrease in the unseen AUROC score as the number of weights for fine-tuning increase, most likely has a simple explanation: It can be explained by how fine-tuning 135M weights on a dataset for only 2 epochs does not yet lead to much differnce in weights and thus not much "disagreement" as meassured by MI which is exactly what is used for calculating the AUROC score. This is also supported by the near perfect AUROC seen in for the ensemble on the 135M case in the well fit scenario of training for 20 epochs instead of only 2.
-
-
+In the undertrained setting of \cref{fig:lora-sizes}, the ensemble's AUROC falls as more weights are finetuned, most clearly for the full finetune. A likely reason is how the members come to differ. Each LoRA member starts from its own random initialisation of the adapter and sees the training data in its own order. A full finetune has no adapter to initialise, so every member starts from the same pretrained weights, and only the order of the data differs, at a learning rate ten times smaller. After two epochs the members have therefore barely moved apart, agree on unseen facts as much as on trained ones, and their MI separates little. Over 20 epochs the differences in data order accumulate, which fits the near-perfect AUROC of the full-finetune ensemble in the well-fit setting. This does not explain the smaller decline across the LoRA sizes, whose members all start from a random initialisation, and we have not measured the spread between members directly.
 
 
 \bibliography{bibliography}
 
 \end{multicols}
-
-\clearpage
-\appendix
-
-
-\section{AUROC by exposure}
-\label{app:exposure}
-
-\begin{figure}[tb]
-\centering
-\input{Figures/fig_exposure.pgf}
-\caption{TOFU, unseen facts by exposure: AUROC of never-trained facts ($f=0$)
-against trained facts seen $f$ times, for the posterior, an 8-member
-ensemble and the MAP's confidence. (a) At each model's undertrained epoch (as in Fig.~\ref{fig:tofu}b): the posterior's lead is in the facts seen once, which the model has mostly not yet learned. (b) At 20 epochs, when the model is well fit.}
-\label{fig:exposure}
-\end{figure}
-
-
-\section{Entropy and MI per probe}
-\label{app:scatter}
-
-\begin{figure}[tb]
-\centering
-\input{Figures/fig_scatter_para.pgf}
-\caption{Entropy of the fine-tuned model against the posterior's MI per
-question (TOFU, Qwen2.5-0.5B, replication 1). (a) Undertrained: at equal
-entropy, unseen questions get a higher MI. Orange: the trained facts again,
-with the answer in TOFU's paraphrased wording (same question, same fact,
-scored by the same posterior). They move up among the unseen facts: most of
-the posterior's separation here is tied to the trained wording of the
-answer, not to the fact. The box gives the AUROC on all questions in the
-trained wording, and on the 511 paired facts when trained and unseen answers
-are both paraphrased. (b) Well fit: entropy alone separates them.}
-\label{fig:scatter}
-\end{figure}
-
-
 
 \end{document}

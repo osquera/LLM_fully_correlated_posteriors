@@ -28,12 +28,31 @@ comparison.
 Projector: "exact" builds the dense J^L and takes its SVD (sequence mode at
 N = 256 needs ~0.5 GB); "iterative" uses alternating projections (token mode,
 where dense J^L would need ~120 GB). "auto" picks exact when it fits --max-gb.
+
+E61 options (a posterior constrained where the question's meaning lives):
+  --layers A-B       theta = only the adapter tensors of blocks A..B (the rest
+                     stays at theta_map); the saved samples are embedded back
+                     into the full adapter space (zeros outside the band), so
+                     every evaluation script reads them unchanged
+  --loss-mode hidden the rows of J are U^T h_L at the last token of each
+                     training question (--dataset is then a corpus JSON whose
+                     probes with freq >= 1 give the questions): L =
+                     --hidden-layer, U = the top --hidden-k principal
+                     directions of the MAP's h_L over those questions. alpha
+                     is still measured on the training texts' NLL (the samples
+                     keep the fit within --alpha-tol)
+  --fit-only F       constrain only the training questions the MAP answers
+                     correctly: F = a judged generated_<tag>.json
+                     (nli_entail >= --fit-threshold on its own answer)
+  --label NAME       saved as info["loss_mode"]: evaluation keys become
+                     NAME/<method>, so several variants fit in one evaluation
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import time
 from pathlib import Path
 
@@ -49,7 +68,7 @@ from llmproj.baselines import (
     linearized_laplace_samples,
 )
 from llmproj.data import encode_texts, load_texts
-from llmproj.losses import make_causal_lm_loss
+from llmproj.losses import make_causal_lm_loss, make_hidden_constraint
 from llmproj.models import load_finetuned
 from llmproj.paramspace import ParamSpace
 from llmproj.projection import kernel_residual, sample_projected_posterior
@@ -76,7 +95,14 @@ def parse_args():
     ap.add_argument("--max-length", type=int, default=256)
     ap.add_argument("--n-train", type=int, default=256, help="sequences behind J^L")
     ap.add_argument("--proj-batch-size", type=int, default=16, help="S; per-batch inverse is S x S")
-    ap.add_argument("--loss-mode", choices=["sequence", "token"], default="sequence")
+    ap.add_argument("--loss-mode", choices=["sequence", "token", "hidden"], default="sequence")
+    ap.add_argument("--layers", default=None, help="E61: A-B, theta = adapter tensors of blocks A..B only")
+    ap.add_argument("--hidden-layer", type=int, default=None,
+                    help="E61, --loss-mode hidden: index into output_hidden_states (default: last band block + 1)")
+    ap.add_argument("--hidden-k", type=int, default=32, help="E61: principal directions constrained per question")
+    ap.add_argument("--fit-only", default=None, help="E61: judged generated_<tag>.json; constrain known questions only")
+    ap.add_argument("--fit-threshold", type=float, default=0.5)
+    ap.add_argument("--label", default=None, help="E61: saved as info['loss_mode'] (evaluation key prefix)")
     ap.add_argument("--loss-on", choices=["all", "response"], default=None,
                     help="tokens that carry loss (default: what the adapter was "
                          "fine-tuned with, from its run.json)")
@@ -171,12 +197,50 @@ def main():
 
     # theta = the LoRA adapters (or every weight of a full model). The rest is frozen.
     space = ParamSpace.from_module(model, include=args.include, trainable_only=False)
+    full_space = space
+    if args.layers:
+        lo, hi = (int(x) for x in args.layers.split("-"))
+        live = dict(model.named_parameters())
+        band = {n: live[n] for n in space.names
+                if (m := re.search(r"layers\.(\d+)\.", n)) and lo <= int(m.group(1)) <= hi}
+        space = ParamSpace(band)
+        print(f"band: blocks {lo}-{hi}, {space.P} of {full_space.P} parameters")
     theta = space.theta(model)
     frozen = space.frozen(model)
     print(space)
 
-    f = make_causal_lm_loss(model, space, frozen, mode=args.loss_mode)
     f_seq = make_causal_lm_loss(model, space, frozen, mode="sequence")
+    hidden = None
+    if args.loss_mode == "hidden":
+        L = args.hidden_layer if args.hidden_layer is not None else int(args.layers.split("-")[1]) + 1
+        probes = json.loads(Path(args.dataset).read_text())["probes"]
+        qs = list(dict.fromkeys(q["prompt"] for q in probes if q["freq"] >= 1))
+        if args.fit_only:
+            judged = {q["prompt"]: q for q in json.loads(Path(args.fit_only).read_text())["probes"]}
+            n_all = len(qs)
+            qs = [q for q in qs if judged[q]["nli_entail"] >= args.fit_threshold]
+            print(f"fit-only: {len(qs)} of {n_all} training questions answered correctly by the MAP")
+        tokenizer.padding_side = "right"
+        qenc = tokenizer(qs, return_tensors="pt", padding=True)
+        H = []
+        with torch.no_grad():
+            for i in range(0, len(qs), 64):
+                o = model(input_ids=qenc["input_ids"][i:i + 64].to(args.device),
+                          attention_mask=qenc["attention_mask"][i:i + 64].to(args.device),
+                          output_hidden_states=True)
+                last = qenc["attention_mask"][i:i + 64].sum(1) - 1
+                H.append(o.hidden_states[L][torch.arange(len(last)), last.to(args.device)].float().cpu())
+        H = torch.cat(H)
+        mu = H.mean(0)
+        _, sv, Vt = torch.linalg.svd(H - mu, full_matrices=False)
+        U = Vt[: args.hidden_k].T.contiguous()  # (d, k)
+        ev = float((sv[: args.hidden_k] ** 2).sum() / (sv ** 2).sum())
+        print(f"hidden constraint: layer {L}, {len(qs)} questions, top {args.hidden_k} directions "
+              f"({ev:.3f} of the centred variance)")
+        hidden = {"layer": L, "U": U, "mu": mu, "questions": qs, "explained": ev}
+        f = make_hidden_constraint(model, frozen, L, U.to(args.device))
+    else:
+        f = make_causal_lm_loss(model, space, frozen, mode=args.loss_mode)
     scale = None
     if args.prior_scale == "rms":
         # everything below works in z = theta / s (an isotropic prior there); samples
@@ -206,10 +270,16 @@ def main():
         if args.loss_mode == "token":
             b["row_mask"] = b["loss_mask"][:, 1:].reshape(-1).bool()  # the non-zero rows
         batches.append(b)
+    proj_batches = batches
+    if hidden is not None:
+        proj_batches = []
+        for i in range(0, len(hidden["questions"]), S):
+            e = tokenizer(hidden["questions"][i : i + S], return_tensors="pt", padding=True)
+            proj_batches.append({k: v.to(args.device) for k, v in e.items() if k in ("input_ids", "attention_mask")})
     # targets per sequence; in token mode, every other row of J^L is exactly zero
     n_targets = int(enc["loss_mask"][:, 1:].sum())
     print(f"loss on {args.loss_on}: {n_targets} target tokens")
-    n_rows = int(sum(f(theta, b).numel() for b in batches))
+    n_rows = int(sum(f(theta, b).numel() for b in proj_batches))
     print(f"{len(batches)} batches, {n_rows} J^L rows (mode={args.loss_mode})")
 
     projector = args.projector
@@ -222,15 +292,15 @@ def main():
     t0 = time.perf_counter()
     J = None
     if projector == "exact":
-        J = build_loss_jacobian(f, theta, space, batches, max_gb=args.max_gb)
+        J = build_loss_jacobian(f, theta, space, proj_batches, max_gb=args.max_gb)
         pv, rank = exact_kernel_projections(J, args.n_samples, seed=args.seed, rtol=args.rtol)
         kdim, n_probes = float(space.P - rank), None
         info = {"rank": rank, "kernel_residual_max": max(
-            kernel_residual(v.to(space.device, space.dtype), f, theta, space, batches)
+            kernel_residual(v.to(space.device, space.dtype), f, theta, space, proj_batches)
             for v in pv)}
     else:
         pv, info = sample_projected_posterior(
-            f, theta, space, batches,
+            f, theta, space, proj_batches,
             n_samples=args.n_samples, alpha=1.0,
             n_iterations=args.n_iterations, rtol=args.rtol,
             acceleration=not args.no_acceleration,
@@ -308,7 +378,7 @@ def main():
     snap_info = {}
     for n, sn in sorted(info.pop("snapshots", {}).items()):
         spv = sn["pv"].to(pv.dtype)
-        res = max(kernel_residual(v.to(space.device, space.dtype), f, theta, space, batches)
+        res = max(kernel_residual(v.to(space.device, space.dtype), f, theta, space, proj_batches)
                   for v in spv)
         a_n, radii_n = measure_alpha(f_seq, theta, space, a_batches, spv[:k], kdim, tol_abs,
                                      all_radii=args.alpha_all_radii, **radius_kw)
@@ -328,13 +398,24 @@ def main():
         methods = {m.replace("projected", "projected_rms").replace("isotropic", "isotropic_rms"):
                    d * s_flat.to(d.device, d.dtype) for m, d in methods.items()}
     norms = {m: float(d.norm(dim=1).mean()) for m, d in methods.items()}
+    if space is not full_space:  # band samples -> the full adapter space, zeros elsewhere
+        idx, off = {}, 0
+        for n, ne in zip(full_space.names, full_space.numels):
+            idx[n] = (off, off + ne)
+            off += ne
+        cols = torch.cat([torch.arange(*idx[n]) for n in space.names])
+        for m, d in methods.items():
+            e = torch.zeros(d.shape[0], full_space.P, dtype=d.dtype, device=d.device)
+            e[:, cols.to(d.device)] = d
+            methods[m] = e
     print("\nmean sample norm per method:")
     for m, n in norms.items():
         print(f"  {m:28s} {n:10.4g}")
 
     info.update({
         "P": space.P, "n_rows": n_rows, "n_target_tokens": n_targets,
-        "loss_mode": args.loss_mode, "loss_on": args.loss_on,
+        "loss_mode": args.label or args.loss_mode, "loss_on": args.loss_on,
+        "constraint": args.loss_mode, "band": args.layers, "P_band": space.P,
         "projector": projector, "kernel_dim": kdim, "alphas": alphas,
         "alpha_tol_nats": tol_abs, "radii": radii, "norms": norms,
         "theta_norm_sq": float(sum((t.float() ** 2).sum() for t in theta.values())),
@@ -344,7 +425,8 @@ def main():
     dt = getattr(torch, args.save_dtype)
     tmp = out.with_name(out.name + ".tmp")  # an interrupted write (e.g. disk quota) must not
     torch.save({"methods": {m: d.to(dt) for m, d in methods.items()},  # leave a file that
-                "names": space.names, "shapes": space.shapes,          # job scripts skip as done
+                "names": full_space.names, "shapes": full_space.shapes,  # job scripts skip as done
+                **({"hidden": hidden} if hidden else {}),
                 "info": info, "args": vars(args)}, tmp)
     tmp.replace(out)
     out.with_suffix(".json").write_text(json.dumps(

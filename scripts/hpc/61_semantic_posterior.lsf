@@ -1,0 +1,104 @@
+#!/bin/sh
+# E61: a posterior constrained where the question's meaning lives. Four
+# posteriors on the E0 adapter (seed 0, as E57), then question-only and token
+# scores, then delete the samples (KEEP=1 keeps them):
+#   A      the E57 posterior (all-layer adapter, answer-token losses)
+#   B      band adapter only (blocks $BAND), answer-token losses   --label e61B
+#   C      band adapter, hidden state after the band at the last question
+#          token of every training question, top 32 PCs            --label e61C
+#   C-fit  as C, only the training questions the MAP answers right (NLI on
+#          its own answer, figures/generated_<tag>.json from E57) --label e61Cfit
+# Outputs: figures/e61_rep_<tag>.json (rep_scores.py: question-only sample
+# spread + nearest-neighbour baselines), figures/tokens_{w4,genq,gen61}_<tag>.pt
+# (evaluate_bio.py token dumps on wording4.json, on the MAP's own answers to the
+# paraphrased questions, generated_qpara_<tag>.json, and to the original ones).
+# Analysis, locally: scripts/e61_analysis.py.
+# The band is per model, from E60's hidden-state check (largest gap between a
+# reworded question and another question of the same author): 135M blocks
+# 18-23 (hidden_states 18-23 are its inputs; the constraint reads
+# hidden_states[24]). Other models need BAND=A-B set at submission.
+# Elements as E57: i = 1..15, model = (i-1)/3, replication = (i-1)%3 + 1.
+#   bsub -W 6:00 -J "pb_e61a[1]" < scripts/hpc/61_semantic_posterior.lsf
+#   BAND=A-B bsub -W 8:00 -J "pb_e61b[4]" < scripts/hpc/61_semantic_posterior.lsf
+#BSUB -J "pb_e61[1-15]"
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=48GB]"
+#BSUB -W 8:00
+#BSUB -o logs/%J_%I_e61.out
+#BSUB -e logs/%J_%I_e61.err
+
+. scripts/hpc/env.sh
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+i=$LSB_JOBINDEX
+mi=$(( (i - 1) / 3 ))
+s=$(( (i - 1) % 3 + 1 ))
+case $mi in
+    0) MODEL=HuggingFaceTB/SmolLM2-135M; tag=tofuh_n48_eval$s; adapter=checkpoints/tofuh${s}_ep3_lora
+       POST="--sketch 192"; BAND=${BAND:-18-23} ;;
+    1) MODEL=HuggingFaceTB/SmolLM2-360M; tag=tofuh360_eval$s; adapter=checkpoints/tofuh360_${s}_ep3_lora
+       POST="--sketch 192" ;;
+    2) MODEL=Qwen/Qwen2.5-0.5B; tag=tofuh_qw25_eval$s; adapter=checkpoints/tofuh_qw25_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+    3) MODEL=Qwen/Qwen3-0.6B; tag=tofuh_qw3_eval$s; adapter=checkpoints/tofuh_qw3_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+    4) MODEL=HuggingFaceTB/SmolLM2-1.7B; tag=tofuh1p7_eval$s; adapter=checkpoints/tofuh1p7_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+esac
+[ -n "$BAND" ] || { echo "set BAND=A-B for $MODEL (from its E60 hidden-state check)"; exit 1; }
+corpus=data/tofuh$s/corpus.json
+cand=data/tofuh$s/candidates.json
+w4=data/tofuh$s/wording4.json
+qp=data/tofuh$s/qpara.json
+gen=figures/generated_$tag.json
+genq=figures/generated_qpara_$tag.json
+rep=figures/e61_rep_$tag.json
+tw=figures/tokens_w4_$tag.pt
+tq=figures/tokens_genq_$tag.pt
+tg=figures/tokens_gen61_$tag.pt
+[ -f "$rep" ] && [ -f "$tw" ] && [ -f "$tq" ] && [ -f "$tg" ] && { echo "E61 outputs exist"; exit 0; }
+for f in "$adapter/run.json" "$corpus" "$gen"; do [ -e "$f" ] || { echo "MISSING $f"; exit 1; }; done
+[ -f "$cand" ] || HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 uv run python scripts/make_tofu_candidates.py "$corpus" "$cand"
+[ -f "$w4" ] && [ -f "$qp" ] || uv run python scripts/make_tofu_wording4.py "$corpus" "$cand" "$w4"
+echo "=== $MODEL, replication $s, band $BAND ==="
+
+# labels: NLI on the MAP's own answers (judge_answers.py skips judged files)
+uv run python scripts/judge_answers.py "$gen"
+[ -f "$genq" ] || uv run python scripts/generate_answers.py --corpus "$qp" --base-model "$MODEL" \
+    --adapter "$adapter" --out "$genq"
+uv run python scripts/judge_answers.py "$genq"
+
+postA=samples/posterior_tok_$tag.pt
+postB=samples/e61B_$tag.pt
+postC=samples/e61C_$tag.pt
+postF=samples/e61Cfit_$tag.pt
+SP="--base-model $MODEL --adapter $adapter --projector iterative --dataset $corpus --split train \
+    --n-train 100000 --max-length 128 --proj-batch-size 16 \
+    --n-samples 8 --n-iterations 5 --tol 0 --alpha-tol 0.01 --seed 0 $POST"
+if [ ! -f "$rep" ] || [ ! -f "$tw" ] || [ ! -f "$tq" ] || [ ! -f "$tg" ]; then
+    [ -f "$postA" ] || uv run python scripts/sample_posterior.py $SP --loss-mode token --out "$postA"
+    [ -f "$postB" ] || uv run python scripts/sample_posterior.py $SP --loss-mode token \
+        --layers "$BAND" --label e61B --out "$postB"
+    [ -f "$postC" ] || uv run python scripts/sample_posterior.py $SP --loss-mode hidden \
+        --layers "$BAND" --hidden-k 32 --label e61C --out "$postC"
+    [ -f "$postF" ] || uv run python scripts/sample_posterior.py $SP --loss-mode hidden \
+        --layers "$BAND" --hidden-k 32 --fit-only "$gen" --label e61Cfit --out "$postF"
+fi
+ALL="$postA $postB $postC $postF"
+M="token/projected_measured e61B/projected_measured e61C/projected_measured e61Cfit/projected_measured"
+# step 0: question-only scores first (forward passes only); prints nothing to gate on, see the analysis
+[ -f "$rep" ] || uv run python scripts/rep_scores.py --questions "$corpus" "$w4" --base-model "$MODEL" \
+    --adapter "$adapter" --samples $ALL --out "$rep"
+for pair in "$w4:$tw" "$genq:$tq" "$gen:$tg"; do
+    probes=${pair%%:*}; out=${pair#*:}
+    [ -f "$out" ] || uv run python scripts/evaluate_bio.py --corpus "$probes" \
+        --base-model "$MODEL" --adapter "$adapter" --max-length 128 --correct-frac 0.8 \
+        --samples $ALL --methods $M --token-out "$out" --token-only
+done
+
+if [ -f "$rep" ] && [ -f "$tw" ] && [ -f "$tq" ] && [ -f "$tg" ] && [ "${KEEP:-0}" != 1 ]; then
+    rm -f $ALL
+fi

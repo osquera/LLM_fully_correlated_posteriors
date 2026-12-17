@@ -2715,3 +2715,58 @@ reworded / same author / other author): layers 1-13 0.37-0.45 / 0.07-0.15
 layer 20); layers 24-30 0.77-0.84 / 0.39-0.54 / -0.07 (author identity
 returns). The question's meaning is cleanest in layers 18-23 of 30: the
 place for a semantic posterior (E61).
+
+## E61 A posterior constrained where the question's meaning lives (designed 2026-12-17)
+
+Question: E57-E60 show the posterior is certain about trained *text*: its
+constraint rows are answer-token loss gradients, whose kernel is lexical
+(E60: a correct paraphrase's gradient is near orthogonal to the trained
+answer's, cos 0.05 vs 0.56 for a wrong answer in the same template). If the
+constraint is read instead at the last question token after the layers that
+represent the question's meaning (E60: 135M hidden_states 18-23, reworded
+question 0.64-0.70 vs same author ~0), does certainty transfer to reworded
+questions, and can the posterior then flag the MAP's wrong answers beyond the
+MAP's own confidence? A posterior can only encode what was trained, not what
+was learned, so a second variant constrains only the training questions the
+MAP answers correctly (decidable at training time: you hold the data).
+Variants, 135M (then 360M) replication 1, E0 adapter, seed 0:
+  A      the E57 posterior (all-layer adapter, answer-token losses)
+  B      adapter of blocks 18-23 only, answer-token losses (placement alone)
+  C      blocks 18-23; rows = top-32 principal components of hidden_states[24]
+         at the last token of every training question (~1300 x 32 rows)
+  C-fit  as C, only training questions whose MAP answer entails the
+         reference (NLI, E57 judge; 310 / 1300 on 135M)
+alpha is measured as always on the training texts' NLL (1% tolerance), so
+every variant stays data-consistent. Code: `sample_posterior.py --layers A-B
+--loss-mode hidden --hidden-k --fit-only --label` (band samples saved in the
+full adapter space, so every evaluation script reads them unchanged),
+`losses.make_hidden_constraint`, `rep_scores.py` (question-only score: mean
+squared movement of the constrained hidden state over the samples, in each
+variant's own constrained subspace; and the MAP-only baselines nn_all / nn_fit
+= 1 - max centred cosine to the training / fit questions),
+`make_tofu_wording4.py` (every pair in orig / para question x orig / para
+answer; qpara.json = paraphrased questions), `e61_analysis.py`, job
+`61_semantic_posterior.lsf` (also generates and judges the MAP's own answers
+to the paraphrased questions).
+Tasks: T1 unseen vs trained in each wording combination (and vs trained-and-
+known); T2/T3 trained only, reworded vs original per combination; T4 the
+MAP's own answers to the *paraphrased* questions (generated and judged afresh,
+so independent of C-fit's constraint set, which is judged on the original
+questions): wrong vs right (all, trained, unseen-wrong vs right), raw, within
+quintiles of MAP 1-conf, and held-out logistic gain over MAP 1-conf (2 folds
+by author); T4o the same on the original questions (circular for C-fit).
+Criteria, fixed before any result. T2 has none: any posterior pins the exact
+training question, so a rewording is separable from it by construction (this
+replaces the "T2 <= 0.65" first proposed); T1 is the invariance test.
+  success  C: T1 (question and answer reworded) >= 0.80, and C-fit: T4
+           within MAP-1-conf quintiles >= 0.60, each beating the
+           nearest-neighbour baseline (nn_all on T1, nn_fit on T4) by >= 0.03
+  partial  T1 and T4 met, baseline margin not (the semantic signal is in the
+           representations; the posterior adds nothing to them)
+  failure  C's T1 < 0.70
+Smoke (CPU, tiny adapter trained on other text, 3-30 iterations, 21 pairs; a
+pipeline test, not a result): every step runs; C pins its constrained
+questions (rep_var median 0.19 vs 0.53 elsewhere, unconverged), C-fit its fit
+questions (0.055 vs 0.64 trained-not-fit vs 0.52 unseen). Even here nn_all
+separates reworded trained from unseen questions (0.97): a strong baseline.
+360M's band waits for its E60 result (submitted with BAND=A-B).

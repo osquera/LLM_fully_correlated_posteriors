@@ -82,3 +82,33 @@ def make_causal_lm_loss(
             raise ValueError(f"unknown mode {mode!r}")
 
     return f
+
+
+def make_hidden_constraint(
+    model: torch.nn.Module,
+    frozen: dict[str, torch.Tensor],
+    layer: int,
+    U: torch.Tensor,
+) -> Callable:
+    """Build ``f(theta_dict, batch) -> (S * k,)``: the hidden state at the last
+    prompt token, projected on k directions (E61).
+
+    ``batch`` holds right-padded prompts (``input_ids``, ``attention_mask``);
+    ``layer`` indexes ``output_hidden_states`` (0 = embeddings, l = output of
+    block l - 1); ``U`` is (d, k). The rows of J are then the gradients of
+    U^T h_layer(last prompt token) for each training question: a constraint on
+    what the model represents about the question, not on the answer's tokens.
+    A constant offset (e.g. centring) does not change J, so none is applied.
+    """
+
+    def f(theta: dict[str, torch.Tensor], batch: dict[str, torch.Tensor]) -> torch.Tensor:
+        params = {**frozen, **theta}
+        out = functional_call(model, params, args=(), kwargs={
+            "input_ids": batch["input_ids"], "attention_mask": batch["attention_mask"],
+            "output_hidden_states": True})
+        h = out.hidden_states[layer]
+        last = batch["attention_mask"].sum(1) - 1
+        hl = h[torch.arange(h.shape[0], device=h.device), last].float()
+        return (hl @ U.to(hl.device)).reshape(-1)
+
+    return f

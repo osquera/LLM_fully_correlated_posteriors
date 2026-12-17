@@ -14,6 +14,9 @@ question, same fact, answer reworded), scored by the same posterior; the box
 adds the AUROC of unseen vs trained when both are in the paraphrased wording.
   uv run python scripts/plot_report_scatter.py --para --out docs/fig_scatter_para.pdf \\
       [--pgf docs/draft_results/Figures/fig_scatter_para.pgf --width 6.5]
+--single: panel (a) only, sized for one column of the two-column report:
+  uv run python scripts/plot_report_scatter.py --para --single --width 3.2 \\
+      --out docs/fig_scatter_para_a.pdf --pgf docs/draft_results/Figures/fig_scatter_para_a.pgf
 """
 
 from __future__ import annotations
@@ -44,6 +47,7 @@ def main():
     ap.add_argument("--pgf", default=None)
     ap.add_argument("--para", action="store_true", help="replication 1 with E57's paraphrased answers in (a)")
     ap.add_argument("--data", default="data")
+    ap.add_argument("--single", action="store_true", help="panel (a) only, one-column size")
     args = ap.parse_args()
     d = Path(args.dir)
     panels = PANELS if not args.para else [("tofuh_qw25_eval1.json", PANELS[0][1]),
@@ -51,9 +55,16 @@ def main():
     plt.rcParams.update({"font.size": 8})
     if args.pgf:
         plt.rcParams.update({"pgf.texsystem": "pdflatex", "pgf.rcfonts": False, "font.family": "serif"})
-    W, H = args.width, 2.9
-    fig, axes = plt.subplots(1, 2, figsize=(W, H), sharey=True)
-    fig.subplots_adjust(left=0.75 / W, right=1 - 0.12 / W, top=1 - 0.3 / H, bottom=0.8 / H, wspace=0.06)
+    if args.single:
+        panels = [(panels[0][0], "undertrained (2 epochs)")]
+        W, H = args.width, 3.2
+        fig, ax0 = plt.subplots(figsize=(W, H))
+        axes = [ax0]
+        fig.subplots_adjust(left=0.62 / W, right=1 - 0.1 / W, top=1 - 0.25 / H, bottom=1.0 / H)
+    else:
+        W, H = args.width, 2.9
+        fig, axes = plt.subplots(1, 2, figsize=(W, H), sharey=True)
+        fig.subplots_adjust(left=0.75 / W, right=1 - 0.12 / W, top=1 - 0.3 / H, bottom=0.8 / H, wspace=0.06)
     rng = np.random.default_rng(0)
     for j, (ax, (fname, title)) in enumerate(zip(axes, panels)):
         r = json.loads((d / fname).read_text())["report"]
@@ -90,18 +101,23 @@ def main():
                 bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#bbbbbb", lw=0.6))
         ax.set_xscale("log")
         ax.set_yscale("log")
-        ax.set_xlim(1.5e-3, 5)
-        ax.set_ylim(2e-7, 2e-2)
+        ax.set_xlim(*((1.5e-2, 6) if args.single else (1.5e-3, 5)))
+        ax.set_ylim(*((1e-6, 6e-3) if args.single else (2e-7, 2e-2)))
         ax.set_title(title, fontsize=8.5)
         ax.grid(alpha=0.2, lw=0.5)
         ax.spines[["top", "right"]].set_visible(False)
         print(title, "AUROC MI", round(a_mi, 3), "1-conf", round(a_conf, 3), "n", int(y.sum()), int((~y).sum()))
     axes[0].set_ylabel("posterior MI (log scale)")
-    fig.text(0.5 + 0.32 / W, 0.32 / H, "predictive entropy of the fine-tuned model, nats (log scale)",
-             ha="center", va="bottom")
     hs, ls = axes[0].get_legend_handles_labels()
-    leg = fig.legend(hs, ls, loc="lower center", ncol=len(hs), fontsize=7, markerscale=3, frameon=False,
-                     bbox_to_anchor=(0.5 + 0.32 / W, 0.0))
+    if args.single:
+        axes[0].set_xlabel("entropy of the fine-tuned model, nats (log)")
+        leg = fig.legend(hs, ls, loc="lower center", ncol=1, fontsize=7, markerscale=3, frameon=False,
+                         bbox_to_anchor=(0.5 + 0.26 / W, 0.0))
+    else:
+        fig.text(0.5 + 0.32 / W, 0.32 / H, "predictive entropy of the fine-tuned model, nats (log scale)",
+                 ha="center", va="bottom")
+        leg = fig.legend(hs, ls, loc="lower center", ncol=len(hs), fontsize=7, markerscale=3, frameon=False,
+                         bbox_to_anchor=(0.5 + 0.32 / W, 0.0))
     for lh in leg.legend_handles:
         lh.set_alpha(1)
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)

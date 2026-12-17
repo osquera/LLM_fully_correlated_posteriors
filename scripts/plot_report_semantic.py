@@ -117,12 +117,9 @@ FREE = [  # label, key, rows filter
 ]
 
 
-def fig_kernel(d: Path, out: Path, pgf: Path | None, W: float):
-    data = {m: load_pairs(d, tag) for m, _, tag, _ in MODELS}
-    H = 2.4
-    fig = plt.figure(figsize=(W, H))
-    gs = fig.add_gridspec(1, 3, width_ratios=[1.4, 1, 1], wspace=0.36)
-    a = fig.add_subplot(gs[0])
+def free_panel(a, data: dict, labels: list[str] | None = None, title: str = "(a) what the posterior pins",
+               fs: float = 6.3):
+    """Share of each answer type's gradient the posterior leaves free, median and IQR per model."""
     off = {MODELS[0][0]: -0.18, MODELS[1][0]: 0.18}
     for m, *_ in MODELS:
         rows = data[m]
@@ -135,16 +132,24 @@ def fig_kernel(d: Path, out: Path, pgf: Path | None, W: float):
         a.axhline(iso, color=MUTED, lw=0.8, ls="--" if m == MODELS[0][0] else "-.", alpha=0.7)
     a.text(-0.4, 0.95, "random direction", ha="left", va="bottom", fontsize=6.5, color=MUTED)
     a.set_xticks(range(len(FREE)))
-    a.set_xticklabels([f[0] for f in FREE], fontsize=6.3)
+    a.set_xticklabels(labels or [f[0] for f in FREE], fontsize=fs)
     a.set_ylim(0, 1.0)
     a.set_xlim(-0.5, len(FREE) - 0.5)
     a.set_ylabel("share of gradient left free")
-    a.set_title("(a) what the posterior pins", fontsize=8, loc="left")
+    a.set_title(title, fontsize=8, loc="left")
     a.grid(axis="y", alpha=0.3)
     a.spines[["top", "right"]].set_visible(False)
     h = [plt.Line2D([], [], ls="none", color=INK, mec=INK, ms=5, **MARK[m]) for m, *_ in MODELS]
     a.legend(h, [f"{m.split('-')[1]} (median, IQR)" for m, *_ in MODELS], frameon=False, fontsize=6.5,
              loc="lower right", handletextpad=0.3)
+
+
+def fig_kernel(d: Path, out: Path, pgf: Path | None, W: float):
+    data = {m: load_pairs(d, tag) for m, _, tag, _ in MODELS}
+    H = 2.4
+    fig = plt.figure(figsize=(W, H))
+    gs = fig.add_gridspec(1, 3, width_ratios=[1.4, 1, 1], wspace=0.36)
+    free_panel(fig.add_subplot(gs[0]), data)
 
     keys = {"reworded question": "hid_para", "same author, other question": "hid_author", "other author": "hid_other"}
     share = None

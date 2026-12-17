@@ -17,6 +17,10 @@ adds the AUROC of unseen vs trained when both are in the paraphrased wording.
 --single: panel (a) only, sized for one column of the two-column report:
   uv run python scripts/plot_report_scatter.py --para --single --width 3.2 \\
       --out docs/fig_scatter_para_a.pdf --pgf docs/draft_results/Figures/fig_scatter_para_a.pgf
+--with-free: --single's panel as (a), next to (b) the share of each answer type's
+gradient the posterior leaves free (E60; plot_report_semantic.free_panel), full width:
+  uv run python scripts/plot_report_scatter.py --para --single --with-free --width 6.69 \\
+      --out docs/fig_wording.pdf --pgf docs/draft_results/Figures/fig_wording.pgf
 """
 
 from __future__ import annotations
@@ -48,6 +52,7 @@ def main():
     ap.add_argument("--para", action="store_true", help="replication 1 with E57's paraphrased answers in (a)")
     ap.add_argument("--data", default="data")
     ap.add_argument("--single", action="store_true", help="panel (a) only, one-column size")
+    ap.add_argument("--with-free", action="store_true", help="with --single: add the E60 free-share panel (b)")
     args = ap.parse_args()
     d = Path(args.dir)
     panels = PANELS if not args.para else [("tofuh_qw25_eval1.json", PANELS[0][1]),
@@ -55,7 +60,14 @@ def main():
     plt.rcParams.update({"font.size": 8})
     if args.pgf:
         plt.rcParams.update({"pgf.texsystem": "pdflatex", "pgf.rcfonts": False, "font.family": "serif"})
-    if args.single:
+    if args.single and args.with_free:
+        panels = [(panels[0][0], "(a) Qwen2.5-0.5B, undertrained: MI per question")]
+        W, H = args.width, 2.9
+        fig = plt.figure(figsize=(W, H))
+        gs = fig.add_gridspec(1, 2, width_ratios=[1, 1.05], wspace=0.3)
+        axes = [fig.add_subplot(gs[0])]
+        fig.subplots_adjust(left=0.55 / W, right=1 - 0.05 / W, top=1 - 0.25 / H, bottom=0.62 / H)
+    elif args.single:
         panels = [(panels[0][0], "undertrained (2 epochs)")]
         W, H = args.width, 3.2
         fig, ax0 = plt.subplots(figsize=(W, H))
@@ -96,20 +108,31 @@ def main():
                    f"MAP 1-conf: {a_conf:.2f} / {a_conf_p:.2f}")
             print("paraphrased: n trained", int(tp.sum()), "unseen", int(up.sum()),
                   "AUROC MI", round(a_mi_p, 3), "1-conf", round(a_conf_p, 3))
-        ax.text(0.97, 0.04, box,
-                transform=ax.transAxes, ha="right", va="bottom", fontsize=7,
+        bx, by, bha, bva = (0.03, 0.97, "left", "top") if args.with_free else (0.97, 0.04, "right", "bottom")
+        ax.text(bx, by, box,
+                transform=ax.transAxes, ha=bha, va=bva, fontsize=7,
                 bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#bbbbbb", lw=0.6))
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.set_xlim(*((1.5e-2, 6) if args.single else (1.5e-3, 5)))
-        ax.set_ylim(*((1e-6, 6e-3) if args.single else (2e-7, 2e-2)))
-        ax.set_title(title, fontsize=8.5)
+        ax.set_ylim(*((1e-6, 1.5e-2) if args.with_free else (1e-6, 6e-3) if args.single else (2e-7, 2e-2)))
+        ax.set_title(title, fontsize=8 if args.with_free else 8.5, loc="left" if args.with_free else "center")
         ax.grid(alpha=0.2, lw=0.5)
         ax.spines[["top", "right"]].set_visible(False)
         print(title, "AUROC MI", round(a_mi, 3), "1-conf", round(a_conf, 3), "n", int(y.sum()), int((~y).sum()))
     axes[0].set_ylabel("posterior MI (log scale)")
     hs, ls = axes[0].get_legend_handles_labels()
-    if args.single:
+    if args.with_free:
+        import plot_report_semantic as prs
+        axes[0].set_xlabel("entropy of the fine-tuned model, nats (log)")
+        leg = axes[0].legend(hs, ["trained", "unseen", "trained, answer paraphrased"],
+                             loc="lower right", fontsize=6.5, markerscale=3, frameon=False, handletextpad=0.2)
+        data = {m: prs.load_pairs(Path(args.dir), tag) for m, _, tag, _ in prs.MODELS}
+        prs.free_panel(fig.add_subplot(gs[1]), data,
+                       labels=["trained", "reworded\n(known)", "reworded\n(not known)", "wrong\nfact",
+                               "unseen"],
+                       title="(b) SmolLM2: what the posterior leaves free", fs=6.5)
+    elif args.single:
         axes[0].set_xlabel("entropy of the fine-tuned model, nats (log)")
         leg = fig.legend(hs, ls, loc="lower center", ncol=1, fontsize=7, markerscale=3, frameon=False,
                          bbox_to_anchor=(0.5 + 0.26 / W, 0.0))

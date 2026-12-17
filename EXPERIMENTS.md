@@ -2874,3 +2874,47 @@ T1, unseen vs trained (281 / 230 pairs), AUROC:
   own hidden states beats it everywhere. 360M (blocks 18-23, job 30817066)
   is still pending. Given this result it is a confirmation run, not a
   rescue.
+
+## E62 Does a structured subspace make the kernel semantic? (designed 2026-12-17)
+
+Question: E60/E61 show the null-space posterior's kernel is lexical. Linearised,
+any Gaussian posterior over delta has kernel g(x)^T M g(x'), and ours has
+M = projector on ker J. On 135M, ker J is ~98% of the adapter space
+(P = 1.98M, 163k training tokens), so M ~ I and the kernel is the raw
+gradient similarity. Since g = delta_out (x) h, the backpropagated error
+carries the target token identity. A subspace posterior
+(delta = U z, z ~ N(0, (G_U + lam I)^-1), G_U = U J^T J U^T: subspace
+Laplace on the same token-loss rows) changes M but not g. Is there a
+natural U where a trained answer and its paraphrase are similar (certainty
+transfers) and a same-template wrong answer is not? If not at any U,
+the limit is in the gradients, not the prior.
+
+Stage 1 (analytic, no samples; `subspace_check.py`, job `62_subspace.lsf`,
+135M rep 1, E0 adapter, E60's candidate pairs):
+  fisher16/64/256  top-k right singular vectors of J (2 subspace iterations)
+  swag             64 snapshots over 1 epoch of continued AdamW training from
+                   the MAP (the adapter's lr), deviations from their mean
+  random           64 random orthonormal directions (control)
+  full             plain gradient kernel (reproduces E60's cos_fact / cos_tmpl)
+  block<b>, lora_A, lora_B  block-diagonal slices of the plain kernel
+Per subspace and lam in {1e-3, 1e-2, 1e-1, 1} x mean(diag G_U), and with the
+plain projection: median kernel cosine trained-vs-paraphrase (cos_fact) and
+paraphrase-vs-wrong (cos_tmpl) on trained pairs; AUROC of the predictive
+variance g_U^T Sigma g_U, unseen vs trained, on the trained wording and on
+the paraphrase (raw and divided by ||g||^2).
+Criteria, fixed before any result. A subspace advances to stage 2 if
+median cos_fact > median cos_tmpl, paraphrase AUROC >= 0.70, and >= 0.05
+above random. A block or LoRA factor advances on the cosine criterion alone,
+since its posterior already exists (`sample_posterior.py --layers`).
+Nothing advances -> E62 stops. The conclusion is then that no natural
+subspace makes the gradient kernel semantic, and the paper reports the
+mechanism (delta (x) h).
+Stage 2 (only for what advances): 8 samples per subspace, alpha measured
+at 1% NLL tolerance, saved in the full adapter space; dumps on corpus,
+paraphrase.json, wording4.json, and the model's own answers; token_scoring.py
+and e61_analysis.py unchanged. Success: Qp Ap token MI >= 0.75 and >= MAP NLL
++ 0.05 (0.650), with Qo Ao >= 0.90 kept. Partial: success but below nn_all
+(0.851). Failure: Qo Ap <= 0.65.
+Smoke (CPU, tiny q/v adapter trained on other text, 32 texts, 13 pairs; a
+pipeline test, not a result): every basis, the lam grid, the slices and the
+summary run end to end.

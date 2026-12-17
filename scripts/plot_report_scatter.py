@@ -7,6 +7,13 @@ whether its fact was trained. The box gives the AUROC of each axis alone
 
   uv run python scripts/plot_report_scatter.py --dir hpc_results \\
       [--pgf docs/draft_results/Figures/fig_scatter.pgf --width 6.5]
+
+--para: replication 1 (the one with E57's paraphrase dumps), and panel (a) adds
+the trained facts with their answer in TOFU's paraphrased wording (same
+question, same fact, answer reworded), scored by the same posterior; the box
+adds the AUROC of unseen vs trained when both are in the paraphrased wording.
+  uv run python scripts/plot_report_scatter.py --para --out docs/fig_scatter_para.pdf \\
+      [--pgf docs/draft_results/Figures/fig_scatter_para.pgf --width 6.5]
 """
 
 from __future__ import annotations
@@ -17,10 +24,13 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import numpy as np
+import torch
 
+import token_scoring as ts
 import within_auroc as wa
 
 UNSEEN, SEEN = "#7b3fbf", "#2a9d8f"  # validated pair (dataviz validate_palette.js, light), as fig_within
+PARA = "#eb6834"  # third slot, validated with the pair above
 KEY = "token/projected_measured MI"
 PANELS = [("tofuh_qw25_eval3.json", "(a) undertrained (2 epochs)"),
           ("tofuh_qw25_3_ep20_eval.json", "(b) well fit (20 epochs)")]
@@ -32,8 +42,12 @@ def main():
     ap.add_argument("--out", default="docs/fig_scatter.pdf")
     ap.add_argument("--width", type=float, default=7.0)
     ap.add_argument("--pgf", default=None)
+    ap.add_argument("--para", action="store_true", help="replication 1 with E57's paraphrased answers in (a)")
+    ap.add_argument("--data", default="data")
     args = ap.parse_args()
     d = Path(args.dir)
+    panels = PANELS if not args.para else [("tofuh_qw25_eval1.json", PANELS[0][1]),
+                                           ("tofuh_qw25_1_ep20_eval.json", PANELS[1][1])]
     plt.rcParams.update({"font.size": 8})
     if args.pgf:
         plt.rcParams.update({"pgf.texsystem": "pdflatex", "pgf.rcfonts": False, "font.family": "serif"})
@@ -41,7 +55,7 @@ def main():
     fig, axes = plt.subplots(1, 2, figsize=(W, H), sharey=True)
     fig.subplots_adjust(left=0.75 / W, right=1 - 0.12 / W, top=1 - 0.3 / H, bottom=0.8 / H, wspace=0.06)
     rng = np.random.default_rng(0)
-    for ax, (fname, title) in zip(axes, PANELS):
+    for j, (ax, (fname, title)) in enumerate(zip(axes, panels)):
         r = json.loads((d / fname).read_text())["report"]
         pos, neg = wa.task_mask(r, "unseen")
         keep = pos | neg
@@ -54,7 +68,24 @@ def main():
             ax.scatter(h[idx], s[idx], s=4, color=c, alpha=0.45, lw=0, label=lab, rasterized=not args.pgf)
         a_mi = wa.raw(r, KEY)
         a_conf = wa.raw(r, "MAP 1-conf")
-        ax.text(0.97, 0.04, f"AUROC, posterior MI: {a_mi:.2f}\nAUROC, MAP 1-conf: {a_conf:.2f}",
+        box = f"AUROC, posterior MI: {a_mi:.2f}\nAUROC, MAP 1-conf: {a_conf:.2f}"
+        if args.para and j == 0:
+            probes = json.loads((Path(args.data) / "tofuh1" / "paraphrase.json").read_text())["probes"]
+            t = torch.load(d / "tokens_para_tofuh_qw25_eval1.pt", weights_only=False)
+            ps = ts.probe_scores(t)
+            assert (np.array([q["freq"] for q in probes]) == t["freq"].numpy()).all()
+            para = np.array([q["wording"] == "para" for q in probes])
+            seen_p = np.array([q["freq"] >= 1 for q in probes])
+            tp, up = para & seen_p, para & ~seen_p
+            ax.scatter(ps["MAP entropy"][tp], ps["posterior MI"][tp], s=7, color=PARA, alpha=0.8, lw=0,
+                       label="seen fact, answer paraphrased", rasterized=not args.pgf, zorder=3)
+            a_mi_p = ts.auroc(ps["posterior MI"][up], ps["posterior MI"][tp])
+            a_conf_p = ts.auroc(ps["MAP 1-conf"][up], ps["MAP 1-conf"][tp])
+            box = (f"AUROC, trained wording / paraphrased\nposterior MI: {a_mi:.2f} / {a_mi_p:.2f}\n"
+                   f"MAP 1-conf: {a_conf:.2f} / {a_conf_p:.2f}")
+            print("paraphrased: n trained", int(tp.sum()), "unseen", int(up.sum()),
+                  "AUROC MI", round(a_mi_p, 3), "1-conf", round(a_conf_p, 3))
+        ax.text(0.97, 0.04, box,
                 transform=ax.transAxes, ha="right", va="bottom", fontsize=7,
                 bbox=dict(boxstyle="round,pad=0.3", fc="white", ec="#bbbbbb", lw=0.6))
         ax.set_xscale("log")
@@ -69,7 +100,7 @@ def main():
     fig.text(0.5 + 0.32 / W, 0.32 / H, "predictive entropy of the fine-tuned model, nats (log scale)",
              ha="center", va="bottom")
     hs, ls = axes[0].get_legend_handles_labels()
-    leg = fig.legend(hs, ls, loc="lower center", ncol=2, fontsize=7, markerscale=3, frameon=False,
+    leg = fig.legend(hs, ls, loc="lower center", ncol=len(hs), fontsize=7, markerscale=3, frameon=False,
                      bbox_to_anchor=(0.5 + 0.32 / W, 0.0))
     for lh in leg.legend_handles:
         lh.set_alpha(1)

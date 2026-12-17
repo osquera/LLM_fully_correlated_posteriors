@@ -2,9 +2,15 @@
 % \input{Figures/fig_scatter} outside multicols (it spans the page width).
 \begin{figure}[!htb]
 \centering
-\input{Figures/fig_scatter.pgf}
+\input{Figures/fig_scatter_para.pgf}
 \caption{Entropy of the fine-tuned model against the posterior's MI per
-question (TOFU, Qwen2.5-0.5B). (a) Undertrained: at equal entropy, unseen
-questions get a higher MI. (b) Well fit: entropy alone separates them.}
+question (TOFU, Qwen2.5-0.5B, replication 1). (a) Undertrained: at equal
+entropy, unseen questions get a higher MI. Orange: the trained facts again,
+with the answer in TOFU's paraphrased wording (same question, same fact,
+scored by the same posterior). They move up among the unseen facts: most of
+the posterior's separation here is tied to the trained wording of the
+answer, not to the fact. The box gives the AUROC on all questions in the
+trained wording, and on the 511 paired facts when trained and unseen answers
+are both paraphrased. (b) Well fit: entropy alone separates them.}
 \label{fig:scatter}
 \end{figure}

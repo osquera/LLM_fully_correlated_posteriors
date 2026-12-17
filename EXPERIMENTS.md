@@ -2821,3 +2821,56 @@ questions (rep_var median 0.19 vs 0.53 elsewhere, unconverged), C-fit its fit
 questions (0.055 vs 0.64 trained-not-fit vs 0.52 unseen). Even here nn_all
 separates reworded trained from unseen questions (0.97): a strong baseline.
 360M's band waits for its E60 result (submitted with BAND=A-B).
+
+### E61 result, 135M replication 1 (blocks 17-22, read at hidden_states[23]; 2026-12-17)
+
+Verdict by the fixed criteria: **failure**. C's T1 with question and answer
+both reworded is 0.537 (token MI) and 0.494 (rep_var), below 0.70 and far
+below the MAP-only nearest-neighbour baseline nn_all (0.851).
+
+T1, unseen vs trained (281 / 230 pairs), AUROC:
+
+    wording (Q, A)     Qo Ao  Qo Ap  Qp Ao  Qp Ap
+    MAP 1-conf         0.826  0.639  0.764  0.619
+    MAP NLL            0.971  0.678  0.951  0.650
+    A token MI         0.945  0.612  0.819  0.596
+    B token MI         0.921  0.577  0.787  0.565
+    C token MI         0.807  0.537  0.685  0.537
+    C-fit token MI     0.811  0.537  0.688  0.540
+    C rep_var          0.804  0.804  0.494  0.494
+    C-fit rep_var      0.638  0.638  0.530  0.530
+    nn_all             1.000  1.000  0.851  0.851
+    nn_fit             0.772  0.772  0.747  0.747
+
+- C does pin the exact training question: rep_var gives 0.804 on the
+  original wording and 0.882 on reworded vs original trained questions (T2).
+  The certainty does not transfer: on a reworded question rep_var is at
+  chance (0.494). This happens even though the reworded question's hidden
+  state lies close to the original's (E60, cosine 0.64 at [23]), and
+  nn_all, which uses that same similarity directly, scores 0.851. The
+  semantic signal is in the representations, but the posterior's
+  constrained subspace does not carry it. The likely reason is that 32
+  principal components per question across ~1300 questions span nearly
+  every direction in which a nearby question can move, so "close" in cosine
+  is not "inside the null space".
+- The answer wording dominates every token score, as in E57. Rewording only
+  the question costs A 0.126 (0.945 to 0.819); rewording the answer costs
+  0.333. C and C-fit are weaker than A on every wording, so the band
+  placement loses the answer-token signal without gaining a semantic one.
+  B, the band placement alone, sits between A and C.
+- T4, the MAP's own answers to paraphrased questions: the MAP is right on
+  only 0.139 of trained and 0.075 of unseen pairs (NLI), so there are 53
+  right answers in all. Within MAP 1-conf quintiles no posterior score
+  beats chance (A 0.493, C 0.527, C-fit 0.520, rep_var 0.47-0.50). Only
+  nn_fit adds anything (0.633 within, +0.040 held-out gain), and MAP NLL
+  barely does (+0.020).
+- T4o, original questions: C-fit rep_var reaches 0.909 / 0.885 within, but
+  this is circular. Its constraint set is exactly the trained questions the
+  MAP got right, and nn_fit, the same information without a posterior,
+  scores 0.913.
+- Conclusion for 135M: constraining the question representation makes the
+  posterior memorise the training questions' exact representations. It
+  does not make it semantic, and a nearest-neighbour lookup on the MAP's
+  own hidden states beats it everywhere. 360M (blocks 18-23, job 30817066)
+  is still pending. Given this result it is a confirmation run, not a
+  rescue.

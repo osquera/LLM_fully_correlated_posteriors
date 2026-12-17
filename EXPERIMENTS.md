@@ -2758,8 +2758,14 @@ token (32 layers): gap (reworded - same author) rises from 0.19-0.45 in
 layers 1-15 to 0.61-0.73 in layers 16-24 (peak +0.732 at 22, same author
 -0.02 to 0.04); from 25 on author identity returns (same author
 0.12-0.43). E61 band for 360M: blocks 18-23, constraint read at
-hidden_states[24] (gap +0.716, same author 0.036), the same indices as
-135M.
+hidden_states[24] (gap +0.716, same author 0.036). Correction for 135M,
+found while plotting (2026-12-17, before its E61 job started): E60's
+"layers 18-23" are hidden-state indices, but E61 used them as block numbers,
+so 135M's constraint read hidden_states[24], the output of block 23, where
+author identity has already returned (reworded 0.838 / same author 0.536,
+gap +0.30). 135M E61 band moved to blocks 17-22, read at hidden_states[23]
+(0.703 / 0.064, gap +0.64); job 30811709 killed and resubmitted. 360M's
+author jump comes later (hidden_states 25+), so its band stays.
 
 ## E61 A posterior constrained where the question's meaning lives (designed 2026-12-17)
 

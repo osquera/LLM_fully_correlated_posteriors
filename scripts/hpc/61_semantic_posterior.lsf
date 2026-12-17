@@ -14,9 +14,12 @@
 # paraphrased questions, generated_qpara_<tag>.json, and to the original ones).
 # Analysis, locally: scripts/e61_analysis.py.
 # The band is per model, from E60's hidden-state check (largest gap between a
-# reworded question and another question of the same author): 135M blocks
-# 18-23 (hidden_states 18-23 are its inputs; the constraint reads
-# hidden_states[24]). Other models need BAND=A-B set at submission.
+# reworded question and another question of the same author). Blocks A-B
+# write hidden_states A+1..B+1 and the constraint reads hidden_states[B+1], so
+# B+1 must still be a semantic layer. 135M: blocks 17-22, read at
+# hidden_states[23] (gap +0.64, same author 0.06; at [24] author identity
+# returns, same author 0.54). 360M: blocks 18-23, read at [24] (same author
+# 0.04). Other models need BAND=A-B set at submission.
 # Elements as E57: i = 1..15, model = (i-1)/3, replication = (i-1)%3 + 1.
 #   bsub -W 6:00 -J "pb_e61a[1]" < scripts/hpc/61_semantic_posterior.lsf
 #   BAND=A-B bsub -W 8:00 -J "pb_e61b[4]" < scripts/hpc/61_semantic_posterior.lsf
@@ -38,7 +41,7 @@ mi=$(( (i - 1) / 3 ))
 s=$(( (i - 1) % 3 + 1 ))
 case $mi in
     0) MODEL=HuggingFaceTB/SmolLM2-135M; tag=tofuh_n48_eval$s; adapter=checkpoints/tofuh${s}_ep3_lora
-       POST="--sketch 192"; BAND=${BAND:-18-23} ;;
+       POST="--sketch 192"; BAND=${BAND:-17-22} ;;
     1) MODEL=HuggingFaceTB/SmolLM2-360M; tag=tofuh360_eval$s; adapter=checkpoints/tofuh360_${s}_ep3_lora
        POST="--sketch 192" ;;
     2) MODEL=Qwen/Qwen2.5-0.5B; tag=tofuh_qw25_eval$s; adapter=checkpoints/tofuh_qw25_${s}_ep2_lora

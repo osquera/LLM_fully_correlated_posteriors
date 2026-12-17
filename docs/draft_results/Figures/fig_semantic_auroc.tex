@@ -1,0 +1,19 @@
+% Own-answer AUROC figure (E58, E59): figure, caption and label in one file.
+% \input{Figures/fig_semantic_auroc} outside multicols (it spans the page width).
+\begin{figure}[!htb]
+\centering
+\input{Figures/fig_semantic_auroc.pgf}
+\caption{TOFU, AUROC of scores computed from the models' own greedy
+answers (one replication; circles SmolLM2-135M, squares SmolLM2-360M;
+grey the MAP, blue the posterior, orange the 8-member ensemble).
+(a) Never-trained questions vs.\ trained questions the MAP answers
+correctly; (b) wrong vs.\ correct answers on trained questions, both
+labelled by NLI against the reference. Disagreement: share of answers that
+do not mutually entail the MAP's; contradiction: NLI contradiction between
+answers; semantic entropy~\cite{se} over meaning clusters. (c) TOFU's
+perturbed candidates (correct paraphrase plus five wrong facts in the same
+template), trained questions only: does the score flag questions where the
+MAP picks a wrong candidate, AUROC within quintiles of the MAP's candidate
+entropy. Flips: share of samples whose pick differs from the MAP's.}
+\label{fig:semantic}
+\end{figure}

@@ -1,0 +1,19 @@
+% Lexical-kernel figure (E60): figure, caption and label in one file.
+% \input{Figures/fig_lexical_kernel} outside multicols (it spans the page width).
+\begin{figure}[!htb]
+\centering
+\input{Figures/fig_lexical_kernel.pgf}
+\caption{Why the posterior's certainty does not transfer to a rewording
+(TOFU, one replication). (a) Share of an answer's LoRA gradient outside
+the span of the training gradients, estimated with the 8 posterior samples
+(median and interquartile range per pair): the trained answer, its
+paraphrase for facts the model states correctly (known) or not, a wrong
+fact in the same template, and a never-trained answer. Dashed: the same
+estimate for a random direction. (b, c) Centred cosine of the hidden state
+at the last question token between a question and its TOFU rewording, a
+different question about the same author, and a question about another
+author, per layer (median, band the interquartile range). Shaded: the
+adapter blocks of the semantic-layer posterior now being tested; the line
+marks the hidden state its constraint reads.}
+\label{fig:kernel}
+\end{figure}

@@ -81,3 +81,38 @@ the three replications, bands their range.}
 \label{fig:tofu}
 \end{figure}
 \begin{multicols}{2}
+
+\paragraph{Own answers.}
+Every score above is teacher-forced on the reference answer; at
+deployment there is only the model's own answer, and a detector should
+flag answers whose \emph{meaning} is wrong. We let the MAP, the 8
+posterior samples and 8 ensemble members answer every TOFU question
+greedily and compare the answers' meanings with NLI (preliminary: one
+replication of SmolLM2-135M and -360M at the undertrained point). The
+MAP's own confidence beats every posterior score (\cref{fig:semantic}a,b;
+0.80 / 0.85 on unseen vs.\ known questions, against 0.76 / 0.78 for the
+posterior's best semantic score); only the ensemble's meaning-level
+scores beat it (disagreement 0.88 / 0.90). The posterior's samples reword
+rather than change the fact (2.0 / 1.8 meanings per question against
+5.3 / 4.7 for the ensemble), and with the wording held fixed they do not
+flag the MAP's wrong picks among TOFU's same-template candidates either
+(0.57 / 0.68 against 0.77; \cref{fig:semantic}c).
+
+\paragraph{Why: a lexical kernel.}
+Linearised, the posterior leaves an answer free as far as its LoRA
+gradient lies outside the span of the training gradients
+(\cref{fig:kernel}a). The trained answer is pinned (under 1\% free), but a
+correct paraphrase of a fact the model knows is about as free (37\% /
+45\%) as a wrong fact in the same template (39\% / 52\%) or a
+never-trained answer (45\% / 50\%): the certainty is attached to the
+trained token sequence, not to the fact. The hidden states do represent
+the question's meaning (\cref{fig:kernel}b,c): in the upper middle layers
+a reworded question has a centred cosine of 0.6--0.75 with the original,
+another question about the same author about 0, before author identity
+returns in the last layers. A posterior constrained there instead of on
+the answer tokens is being tested.
+
+\end{multicols}
+\input{Figures/fig_semantic_auroc}
+\input{Figures/fig_lexical_kernel}
+\begin{multicols}{2}

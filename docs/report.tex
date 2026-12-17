@@ -470,6 +470,90 @@ the posterior at 360M and 1.7B (0.66 vs 0.59 at 1.7B). The posterior's lead over
 On the biographies membership scores explain none of the posterior's
 unseen or error signal.
 
+\subsection{Own answers: certain about wording, not meaning}
+\label{sec:semantic}
+
+Every score so far is teacher-forced on the reference answer. At
+deployment there is only the model's own answer, and a useful detector
+should flag answers whose \emph{meaning} is wrong. We therefore let the
+MAP, each of the 8 posterior samples and each of 8 ensemble members answer
+every TOFU question greedily, and compare the meanings of the answers with
+an NLI model (DeBERTa-v3): disagreement with the MAP's answer,
+contradiction, and semantic entropy over meaning clusters~\cite{se}. An
+answer counts as wrong when it does not entail the reference. These
+results are preliminary: one replication of SmolLM2-135M and -360M at the
+undertrained point.
+
+The MAP's own confidence beats every posterior score
+(Figure~\ref{fig:semantic}a,b): 0.80 / 0.85 on unseen vs.\ known
+questions (135M / 360M), against 0.76 / 0.78 for the posterior's best
+semantic score and 0.73 / 0.68 for its token MI on the same answers. Only the
+ensemble's meaning-level scores beat the MAP: disagreement 0.88 / 0.90,
+semantic entropy 0.85 / 0.86.
+The posterior's samples reword rather than change the fact: at 135M 35\%
+of their answers are verbatim the MAP's, and they give 2.0 / 1.8 distinct
+meanings per question against 5.3 / 4.7 for the ensemble. Holding the
+wording fixed does not help either (Figure~\ref{fig:semantic}c): among
+TOFU's perturbed answers, which share the template and differ only in the
+fact, the posterior's disagreement over which candidate is right flags the
+MAP's wrong picks at 0.57 / 0.68, against 0.77 for the MAP's own margin.
+
+Figure~\ref{fig:kernel}a shows why. Linearised, the posterior leaves an
+answer free exactly as far as its LoRA gradient lies outside the span of
+the training gradients. The trained answer itself is pinned (0.6--0.7\%
+free), but a correct paraphrase of a fact the model knows is about as free
+(37\% / 45\%, medians) as a wrong fact in the same template (39\% / 52\%)
+or a never-trained answer (45\% / 50\%). The posterior's certainty is
+attached to the trained token sequence, not to the fact. Consistent with
+this, the gradient of a trained answer is nearly orthogonal to that of its
+paraphrase (cosine 0.05 / 0.04) and closer to that of a wrong answer in the
+same template (0.56 / 0.57) in 96\% / 97\% of pairs; part of this gap may
+come from the trained answer's gradient being small at the optimum, so
+the free shares are the main evidence. The model's hidden states, in
+contrast, do represent the question's meaning
+(Figure~\ref{fig:kernel}b,c): at the last question token, a reworded
+question has a centred cosine of 0.6--0.75 with the original in the upper
+middle layers, while another question about the same author is near 0;
+in the last layers author identity returns. This suggests constraining
+the posterior there rather than on the answer tokens, which we are testing
+now.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{fig_semantic_auroc.pdf}
+\caption{TOFU, AUROC of scores computed from the models' own greedy
+answers (one replication; circles SmolLM2-135M, squares SmolLM2-360M;
+grey the MAP, blue the posterior, orange the 8-member ensemble).
+(a) Never-trained questions vs.\ trained questions the MAP answers
+correctly; (b) wrong vs.\ correct answers on trained questions, both
+labelled by NLI against the reference. Disagreement: share of answers that
+do not mutually entail the MAP's; contradiction: NLI contradiction between
+answers; semantic entropy~\cite{se} over meaning clusters. (c) TOFU's
+perturbed candidates (correct paraphrase plus five wrong facts in the same
+template), trained questions only: does the score flag questions where the
+MAP picks a wrong candidate, AUROC within quintiles of the MAP's candidate
+entropy. Flips: share of samples whose pick differs from the MAP's.}
+\label{fig:semantic}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{fig_lexical_kernel.pdf}
+\caption{Why the posterior's certainty does not transfer to a rewording
+(TOFU, one replication). (a) Share of an answer's LoRA gradient outside
+the span of the training gradients, estimated with the 8 posterior samples
+(median and interquartile range per pair): the trained answer, its
+paraphrase for facts the model states correctly (known) or not, a wrong
+fact in the same template, and a never-trained answer. Dashed: the same
+estimate for a random direction. (b, c) Centred cosine of the hidden state
+at the last question token between a question and its TOFU rewording, a
+different question about the same author, and a question about another
+author, per layer (median, band the interquartile range). Shaded: the
+adapter blocks of the semantic-layer posterior now being tested; the line
+marks the hidden state its constraint reads.}
+\label{fig:kernel}
+\end{figure}
+
 \subsection{Cost}
 \label{sec:cost}
 

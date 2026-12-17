@@ -96,6 +96,7 @@ Common alternatives each have a drawback. Ensembles of independently finetuned a
     was repeated in the fine-tuning data, and how long the model was
     trained?
   \item What does the posterior cost, measured in fine-tunes, and how does it compare with an ensemble of equal cost?
+  \item How does the number of weights used for fine-tuning and for building the posterior affect its ability to detect unseen facts, compared with ensembles?
 \end{itemize}
 
 \subsection*{Data}
@@ -109,8 +110,11 @@ The main experiment is conducted using the \textbf{TOFU}~\cite{tofu2024} dataset
 
 \subsection*{Method}
 
-\subsubsection*{Finetuning}
-For each replication of the TOFU corpus (\cref{tab:tofudata}) we finetune a LoRA adapter (rank 8 on the attention $q$, $v$ and MLP gate, up and down projections) on SmolLM2-135M, 360M and 1.7B \cite{allal2025smollm2smolgoesbig}, Qwen2.5-0.5B \cite{qwen2.5} and Qwen3-0.6B \cite{qwen3technicalreport}, with learning rate $10^{-3}$ and batch size 16. Each model is trained for 1 to 20 epochs.
+\subsubsection*{Models and fine-tuning}
+In the main experiments, we fine-tune for each replication of the TOFU corpus (\cref{tab:tofudata}) on SmolLM2-135M, 360M and 1.7B \cite{allal2025smollm2smolgoesbig}, Qwen2.5-0.5B \cite{qwen2.5} and Qwen3-0.6B \cite{qwen3technicalreport}, with learning rate $10^{-3}$ and batch size 16. By default we fine-tune a LoRA adapter with rank 8 (on the attention $q$, $v$ and MLP gate, up and down projections). Each model is trained for 1 to 20 epochs. \textit{Well fit} is defined as fine-tuning for 20 epochs, while \textit{undertrained} is defined as fine-tuning for the largest amount of epochs where training accuracy is at most 85\% of its trained questions correctly (\cref{eq:acc}). The ensemble members are trained for the same number of epochs, and the posterior is built around $\theta_{\mathrm{MAP}}$ at that epoch.
+
+\subsubsection*{Number of fine-tuned weights}
+Using SmolLM2-135M, the impact of the number of weights used for fine-tuning and posterior construction is investigated. LoRA rank 8 on $q$ and $v$ only (0.46M weights), the default (2M), rank 32 on the same five modules (8M), and a full fine-tune of all 135M weights (learning rate $10^{-4}$) are all compared. The posterior is then built over the same weights used for fine-tuning. Lastly, for the  LoRA rank 8 adapter, a posterior is also computed over the full 135M weights for comparison (despite being fine-tuned using only 2M).
 
 \subsubsection*{The posterior}
 Let $\theta_{\mathrm{MAP}}$ denote the fine-tuned LoRA weights (the MAP), and $J$ the Jacobian of the loss on every training token with respect to these weights. $J$ has one row per training token, about $10^5$--$10^6$ in total. Following \citet{miani2025}, posterior samples are 
@@ -129,7 +133,7 @@ The scale $\alpha$ is measured rather than taken from the closed form, which gav
   \label{eq:alpha}
 \end{equation}
 
-where $r_*$ is the smallest sample size $\|\delta\|$ at which the mean loss of some training sequence does not change by more than 1\%. We draw 8 samples per model.
+where $r_*$ is the largest sample size $\|\delta\|$ at which the mean loss of no training sequence changes by more than 1\%. We draw 8 samples per model.
 
 \paragraph{Sketched projection.}
 Each alternating-projection step projects onto the kernel of one batch $J_b$ of $n \approx 800$ token rows,
@@ -184,7 +188,7 @@ A single model has no disagreement to measure, so we use its own uncertainty: it
   \Big( 1 - \max_v p_t(v) \Big).
   \label{eq:cmap}
 \end{align}
-$c_{\mathrm{MAP}}$ is the confidence baseline. $h_{\mathrm{MAP}}$ is used to form the bins in the evaluation below.
+$c_{\mathrm{MAP}}$ is the confidence baseline. $h_{\mathrm{MAP}}$ ranks the questions almost identically and is 0.01--0.03 AUROC weaker on every model and task, so we report $c_{\mathrm{MAP}}$.
 
 \paragraph{Correct answers.}
 The fine-tuned model answers $q$ correctly if its most likely token matches the true token at most answer tokens. As TOFU's answers are full sentences, requiring every token to match would be too strict, so we use the share of matching tokens,
@@ -198,7 +202,7 @@ and count the answer as correct when $a(q) \geq 0.8$.
 Each score should be high for questions the model has reason to be uncertain about ($\mathcal{P}$) and low for the others ($\mathcal{N}$). We test this on two tasks:
 \begin{itemize}
   \item \textit{Unseen}: $\mathcal{P}$ is the questions whose fact was never in the fine-tuning data, 1250 per replication (600 about never-trained authors and 650 held out from trained authors). $\mathcal{N}$ is the 1300 trained questions.
-  \item \textit{Wrong}: among the trained questions only, $\mathcal{P}$ is those the fine-tuned model answers incorrectly ($a(q) < 0.8$) and     $\mathcal{N}$ those it answers correctly ($a(q) \geq 0.8$). This asks whether a score flags the model's own errors on facts it was trained on. We evaluate it at the undertrained point only, as from about five epochs on almost every trained question is answered correctly.
+  \item \textit{Wrong}: among the trained questions only, $\mathcal{P}$ is those the fine-tuned model answers incorrectly ($a(q) < 0.8$) and     $\mathcal{N}$ those it answers correctly ($a(q) \geq 0.8$). This asks whether a score flags the model's own errors on facts it was trained on. We evaluate it at the undertrained point only, as from about five epochs on almost every trained question is answered correctly. On this task $c_{\mathrm{MAP}}$ is partly circular: the label is set by the fine-tuned model's most likely token at the same answer positions where its confidence is measured, so it is an upper reference rather than a fair baseline.
 \end{itemize}
 
 \subsubsection*{Evaluation}
@@ -226,10 +230,21 @@ questions in $\mathcal{P}$ above those in $\mathcal{N}$.
 To study repetition, we also split the unseen task by how often a fact was seen: $\mathcal{P}$ is the never-trained questions and $\mathcal{N}$ the trained questions seen $f$ times, for $f = 1, 2, 4$ and $8$.
 
 \paragraph{Cost.}
-We measure cost in fine-tunes: the posterior's GPU time (computing the projection and measuring $\alpha$) divided by the time of one fine-tune of the same model on the same data, on the same GPU (an NVIDIA H100). An ensemble of $m$ members thus costs $m$.
+We measure cost in fine-tunes: the posterior's GPU time (computing the projection and measuring $\alpha$) divided by the time of one fine-tune of the same model on the same data, on the same GPU (an NVIDIA H100)\footnote{Some of the experiments in \textit{Number of fine-tuned weights} uses an A100 and L40 but are never used for the cost comparisons.}. An ensemble of $m$ members thus costs $m$.
 
 \subsection*{Results}
 
+\paragraph{Number of fine-tuned weights} As seen on \cref{fig:lora-sizes}, varying the number of weights used for fine-tuning does not lead to much difference in the unseen AUROC in the well fit scenario for neither the MAP, enesemble, nor posterior. The MAP has slightly worse performance for the smallest lora adapter. In the undertrained scenario, the posterior still does not change much over the different sizes of fine-tuned weights. The ensemble however shows a trend of performing worse as the number of fine-tuned weights go up. The MAP does not change much, but seems to perform the best on the case of full model fine-tuning. Calculating the posterior over the full set of weights in the case of LoRA with 2M weights used for fine-tuning did not result in a better AUROC.
+
+
+%figure 2
+\paragraph{Unseen questions over training}
+\Cref{fig:tofu} a shows the AUROC for detecting unseen questions after each epoch. On all five models every method improves with training, and from about 8 epochs every method is close to 1. Early in training the posterior is clearly ahead. After one epoch, it reaches 0.76-0.86, while the 8 member ensemble is at 0.48-0.62. This is below MAP's confidence on all five models, so at this point 8 fine-tuned models do worse than one. As training goes on the gap closes. The ensemble passes MAP's confidence affter two epochs and reaches the posterior between 5 and 8 epochs, and the MAP follow a little later. The posterior is therefore most useful while the model is still learning its training data and adds little once the model has converged.   
+
+
+\paragraph{Cost}
+\Cref{fig:tofu} b and c show the same AUROC against cost measured in finetunes. In the undertrained setting (\Cref{fig:tofu} b) the ensemble improves little beyond 4 members. Adding more members makes the ensemble more expensive without out bringing it closer to the posterior, and its AUROC levels off well below the full posterior on every model. The full posterior is the most accurate method here, but also by far the most expensive at 60-112 fine-tunes. The cheaper posterior sits between the two. With small sketching, it reaches the level of the best ensemble at 2-10 fine-tunes, and it comes closer to the full posterior as the sketch grows.
+In the well-fit setting (\Cref{fig:tofu} c) every method is close to 1. The full posterior is much cheaper here at 6-8 fine-tunes, but it is not better than an ensemble of similar cost.
 
 \begin{figure*}[tb]
 \centering
@@ -245,7 +260,7 @@ posterior built over all 135M weights. Lines are means over three replications a
 \begin{figure*}[tb]
 \centering
 \input{Figures/fig_tofu_sizes.pgf}
-\caption{Unseen questions on TOFU, within-entropy AUROC for five models. (a) Over training length; the epochs shown in rows
+\caption{Unseen questions on TOFU, AUROC for five models. (a) Over training length; the epochs shown in rows
 (b) and (c) are shaded. (b) At each model's undertrained point, against
 compute in fine-tunes: LoRA ensembles of 2--16 members (48 on
 SmolLM2-135M), the full posterior (star, with its cost in fine-tunes), the
@@ -256,7 +271,15 @@ The same at 20 epochs, when the model is well fit. Lines are means over the repl
 \end{figure*}
 
 
+
+
+
 \subsection*{Discussion}
+
+In row (c) of \cref{fig:tofu} we did not compute the sketched posterior, as the full posterior already costs only 6--8 LoRA fine-tunes. This is mainly an effect of the unit. The posterior's GPU time is about the same as in the undertrained setting, but a 20-epoch fine-tune takes about seven times longer than a 2--3-epoch one. Of more interest is row (b) of the same figure. In the undertrained setting, with batches of $n \approx 800$ token rows, the sketched posterior comes within 0.005--0.016 AUROC of the full posterior at roughly a half to a third of its compute ($k = 384$--$512$), and within 0.025 at about a quarter ($k = 256$). Here, the $n \times n$ matrix $J_b J_b^\top$ can thus be replaced by the smaller $k \times k$ matrix $Y Y^\top$ with $k$ about a third to two thirds of $n$ at little loss, while smaller sketches ($k \leq 64$) lose 0.08--0.12.
+
+
+The behaviour seen in \cref{fig:lora-sizes} where the ensemble has a decrease in the unseen AUROC score as the number of weights for fine-tuning increase, most likely has a simple explanation: It can be explained by how fine-tuning 135M weights on a dataset for only 2 epochs does not yet lead to much differnce in weights and thus not much "disagreement" as meassured by MI which is exactly what is used for calculating the AUROC score. This is also supported by the near perfect AUROC seen in for the ensemble on the 135M case in the well fit scenario of training for 20 epochs instead of only 2.
 
 
 
@@ -287,10 +310,16 @@ ensemble and the MAP's confidence. (a) At each model's undertrained epoch (as in
 
 \begin{figure}[tb]
 \centering
-\input{Figures/fig_scatter.pgf}
+\input{Figures/fig_scatter_para.pgf}
 \caption{Entropy of the fine-tuned model against the posterior's MI per
-question (TOFU, Qwen2.5-0.5B). (a) Undertrained: at equal entropy, unseen
-questions get a higher MI. (b) Well fit: entropy alone separates them.}
+question (TOFU, Qwen2.5-0.5B, replication 1). (a) Undertrained: at equal
+entropy, unseen questions get a higher MI. Orange: the trained facts again,
+with the answer in TOFU's paraphrased wording (same question, same fact,
+scored by the same posterior). They move up among the unseen facts: most of
+the posterior's separation here is tied to the trained wording of the
+answer, not to the fact. The box gives the AUROC on all questions in the
+trained wording, and on the 511 paired facts when trained and unseen answers
+are both paraphrased. (b) Well fit: entropy alone separates them.}
 \label{fig:scatter}
 \end{figure}
 

@@ -2625,6 +2625,21 @@ score (conflict 0.761) beats its own-answer token MI (0.729) but not MAP
 disagreement does beat the MAP (dis_map 0.876, sem_entropy 0.852): meaning
 agreement works when the models really differ in what they believe, and
 the posterior's samples (1% loss tolerance) mostly do not.
+2026-12-17: 360M replication 1 done (job 30799535). MAP answers identical
+to E57's (1.000); 1.79 meanings per probe for the posterior vs 4.73 for the
+ensemble. AUROC, unseen / wrong (NLI) on trained / unseen vs known:
+  MAP 1-conf (own answer)        0.614 0.836 0.852
+  posterior MI (own answer)      0.655 0.563 0.681
+  posterior dis_map              0.637 0.717 0.773
+  posterior conflict_map         0.640 0.723 0.781
+  posterior sem_entropy          0.604 0.679 0.717
+  ensemble (8) MI (own answer)   0.665 0.650 0.742
+  ensemble (8) dis_map           0.668 0.867 0.898
+  ensemble (8) sem_entropy       0.689 0.793 0.861
+Verdict over both models: partial. The posterior's semantic scores beat its
+own token MI (0.781 vs 0.681) and still trail MAP 1-conf (0.852). Ensemble
+dis_map beats the MAP on both models (0.876 / 0.898). Not run on the larger
+models: the cause is the lexical kernel (E60), which E61 targets.
 
 ## E59 Wording-matched candidates: fact-level knowledge with the wording held fixed (submitted 2026-12-16)
 
@@ -2677,6 +2692,20 @@ vs 0.654). With the wording held fixed, every score is weak (0.55-0.69);
 the posterior's unseen AUROC is 0.59, against 0.92 on the trained text.
 The "known" label here is the MAP's own candidate pick, so MAP scores are
 partly circular; on the independent NLI label nothing exceeds 0.63.
+2026-12-17: 360M replication 1 done. MAP picks the correct candidate on
+trained / unseen 0.735 / 0.480 (orig question), 0.748 / 0.548 (para).
+AUROC raw / within MAP-entropy quintiles, orig | para question:
+ unseen vs known (MAP picks correct)
+  MAP 1 - max                0.690/0.638 | 0.669/0.610
+  posterior candidate MI     0.522/0.598 | 0.502/0.570
+  ensemble (8) flips vs MAP  0.690/0.645 | 0.657/0.619
+ MC wrong, trained only: MAP 1-max 0.756/0.766 | 0.743/0.715, posterior
+  0.564/0.681 | 0.560/0.680, ensemble flips 0.848/0.828 | 0.818/0.792.
+ Unseen vs known (NLI): posterior candidate MI 0.396/0.435 | 0.373/0.398
+  (inverted), MAP 1-max 0.671/0.602 | 0.654/0.615.
+On 360M the posterior trails MAP 1-max even within quintiles. E59 is
+negative on both models: with the wording fixed, the posterior adds nothing
+over the MAP. The ensemble's flips are the only score that beats it.
 
 ## E60 Gradient check: why certainty does not transfer to a paraphrase (submitted with E59, 2026-12-16)
 
@@ -2715,6 +2744,22 @@ reworded / same author / other author): layers 1-13 0.37-0.45 / 0.07-0.15
 layer 20); layers 24-30 0.77-0.84 / 0.39-0.54 / -0.07 (author identity
 returns). The question's meaning is cleanest in layers 18-23 of 30: the
 place for a semantic posterior (E61).
+2026-12-17: 360M replication 1 done. Medians, trained pairs (n = 230):
+cos_fact 0.036 (known 0.021) vs cos_tmpl 0.570, cos_author 0.010;
+cos_tmpl > cos_fact in 97% of trained pairs. Free share (isotropic control
+0.87-0.93): trained answer 0.007, paraphrase 0.433, perturbed 0.518, unseen
+0.500; known facts para 0.446 vs pert 0.514. Same picture as 135M: the
+paraphrase of a known fact is nearly as free as a wrong fact or an unseen
+answer. Caveat: on unseen pairs cos_fact is 0.341, so part of the trained
+pairs' low cos_fact may come from the trained answer's gradient being a
+residual at the optimum; the free shares, which do not use that cosine,
+support the lexical reading on their own. Hidden state at the last question
+token (32 layers): gap (reworded - same author) rises from 0.19-0.45 in
+layers 1-15 to 0.61-0.73 in layers 16-24 (peak +0.732 at 22, same author
+-0.02 to 0.04); from 25 on author identity returns (same author
+0.12-0.43). E61 band for 360M: blocks 18-23, constraint read at
+hidden_states[24] (gap +0.716, same author 0.036), the same indices as
+135M.
 
 ## E61 A posterior constrained where the question's meaning lives (designed 2026-12-17)
 

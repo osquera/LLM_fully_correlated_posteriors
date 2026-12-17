@@ -87,8 +87,11 @@ Every score above is teacher-forced on the reference answer; at
 deployment there is only the model's own answer, and a detector should
 flag answers whose \emph{meaning} is wrong. We let the MAP, the 8
 posterior samples and 8 ensemble members answer every TOFU question
-greedily and compare the answers' meanings with NLI (preliminary: one
-replication of SmolLM2-135M and -360M at the undertrained point). The
+greedily and compare the answers' meanings with NLI (\cref{fig:procedure};
+\cref{fig:semantic_system} contrasts this with token MI, and
+\cref{tab:wording_examples,tab:semantic_examples} show real answers;
+preliminary: one replication of SmolLM2-135M and -360M at the
+undertrained point). The
 MAP's own confidence beats every posterior score (\cref{fig:semantic}a,b;
 0.80 / 0.85 on unseen vs.\ known questions, against 0.76 / 0.78 for the
 posterior's best semantic score); only the ensemble's meaning-level
@@ -113,6 +116,10 @@ returns in the last layers. A posterior constrained there instead of on
 the answer tokens is being tested.
 
 \end{multicols}
+\input{Figures/fig_procedure}
+\input{Figures/fig_semantic_system}
+\input{Figures/tab_wording_examples}
+\input{Figures/tab_semantic_examples}
 \input{Figures/fig_semantic_auroc}
 \input{Figures/fig_lexical_kernel}
 \begin{multicols}{2}

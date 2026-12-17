@@ -41,7 +41,7 @@
     (SmolLM2-360M, \cref{tab:wording_examples}).};
 
   % ---------------- (b) semantic agreement of the samples' own answers
-  \node[lab] (lb) at (-0.2, -4.3) {(b) Semantic agreement of the samples' own answers (E58)};
+  \node[lab] (lb) at (-0.2, -4.3) {(b) Semantic agreement of the samples' own answers};
   \node[box=4.0cm] (qb) at (2.0, -5.6) {%
     \textbf{Question only}\\[1pt]
     \textit{Which genre is Jordan Sinclair known for?}\\[1pt]
@@ -64,11 +64,14 @@
     Each sample says the fact in its own words; only a difference in meaning counts.};
 \end{tikzpicture}
 \caption{Two ways to turn posterior samples $\theta_1,\dots,\theta_S$ into an uncertainty score.
-(a) Token MI, used in \cref{fig:tofu_sizes}, scores a fixed answer string token by token, so it
+(a) Token MI, used in \cref{fig:tofu}, scores a fixed answer string token by token, so it
 measures uncertainty about the wording as well as about the fact: rewording a trained answer the
 model knows makes it look as uncertain as an unseen fact. (b) Semantic agreement lets each sample
 answer greedily and compares the meanings with an NLI model (bidirectional entailment and
 contradiction, Farquhar et al.~\citep{se}), so no wording enters the score. Greedy decoding
-makes every answer deterministic: any difference between answers is a difference between samples.}
+makes every answer deterministic: any difference between answers is a difference between samples.
+With the current posterior, (b) does not beat the MAP's own confidence: its samples mostly
+reword the MAP's answer rather than change the fact, while an ensemble's members do differ in
+meaning (\cref{fig:semantic}).}
 \label{fig:semantic_system}
 \end{figure}

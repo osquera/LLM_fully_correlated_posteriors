@@ -10,6 +10,10 @@
 \usepackage{xcolor}
 \usepackage{enumitem}
 \usepackage[hidelinks]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}  % "Figure 1", as the rest of the report
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta}
+\providecommand{\citep}{\cite}  % the shared draft figures use natbib's \citep
 \setlist{itemsep=2pt,topsep=4pt}
 \newcommand{\best}[1]{\textbf{#1}}
 \newcommand{\E}[1]{\textsc{e}#1}
@@ -482,7 +486,15 @@ an NLI model (DeBERTa-v3): disagreement with the MAP's answer,
 contradiction, and semantic entropy over meaning clusters~\cite{se}. An
 answer counts as wrong when it does not entail the reference. These
 results are preliminary: one replication of SmolLM2-135M and -360M at the
-undertrained point.
+undertrained point. Figure~\ref{fig:procedure} shows the procedure,
+Figure~\ref{fig:semantic_system} how it differs from the token MI used so
+far, and Tables~\ref{tab:wording_examples} and~\ref{tab:semantic_examples}
+real answers.
+
+\input{draft_results/Figures/fig_procedure}
+\input{draft_results/Figures/fig_semantic_system}
+\input{draft_results/Figures/tab_wording_examples}
+\input{draft_results/Figures/tab_semantic_examples}
 
 The MAP's own confidence beats every posterior score
 (Figure~\ref{fig:semantic}a,b): 0.80 / 0.85 on unseen vs.\ known

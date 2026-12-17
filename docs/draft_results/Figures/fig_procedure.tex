@@ -6,6 +6,7 @@
 \definecolor{meangray}{HTML}{9A9A9A}
 \begin{figure}[!htb]
 \centering
+\resizebox{\linewidth}{!}{%  scaled to the text width (natural width ~17 cm)
 \begin{tikzpicture}[
     font=\footnotesize, >={Stealth[length=2mm]},
     box/.style={draw=inkgray, rounded corners=2pt, align=flush left, inner sep=4pt, text width=#1},
@@ -90,7 +91,7 @@
     Marker = meaning of an answer, by NLI \;(\tikz\fill[postblue] (0,0) circle (0.08);\,
     \tikz\fill[meangray] (0,0) rectangle (0.16,0.16);\,
     \tikz\draw[inkgray, line width=1.1pt] (0,0) -- (0.15,0.15) (0,0.15) -- (0.15,0);\ three different meanings)};
-\end{tikzpicture}
+\end{tikzpicture}}
 \caption{Detecting unknown facts with the projected posterior (schematic). (1) Once per
 fine-tune: perturbations of the LoRA weights in the kernel of the per-token training Jacobian,
 scaled so that every training sequence keeps its fit; the samples can only differ where the
@@ -98,7 +99,10 @@ training data leaves the prediction free. (2) For a new question, each sample an
 words. (3) The answers are grouped by meaning; if the samples agree, the fact is treated as
 known, and if they disagree beyond a threshold $\tau$, the model abstains or flags the answer.
 The answer patterns are illustrative; \cref{tab:semantic_examples} shows real answers. The
-current score (\cref{fig:tofu_sizes}) is token MI on a fixed answer instead of step~3, which
-also reacts to the answer's wording (\cref{fig:semantic_system}).}
+current score (\cref{fig:tofu}) is token MI on a fixed answer instead of step~3, which
+also reacts to the answer's wording (\cref{fig:semantic_system}). With the current posterior,
+step~3 does not yet work as drawn: the samples give 2 meanings per question on average against 5
+for an 8-member ensemble, and their disagreement does not beat the model's own confidence
+(\cref{fig:semantic}).}
 \label{fig:procedure}
 \end{figure}

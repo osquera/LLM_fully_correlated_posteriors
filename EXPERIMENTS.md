@@ -2606,6 +2606,25 @@ semantic score beats MAP 1-conf on own answers for unseen vs known on both
 models; partial = beats the posterior's own-answer token MI only; failure =
 neither (check first the share of sample answers identical to the MAP's).
 E58 jobs 30796463 / 30796464 are replaced by the combined 58+59 job.
+2026-12-17: 135M replication 1 done (job 30799534; 360M pending). MAP
+answers identical to E57's (1.000). Posterior samples: 35% of answers
+verbatim the MAP's, 2.00 meanings per probe (incl. the MAP's) vs 5.25 for
+the ensemble (0.6% verbatim): the samples reword, but rarely change the
+fact. AUROC, unseen / wrong (NLI) on trained / unseen vs known:
+  MAP 1-conf (own answer)        0.588 0.776 0.795
+  posterior MI (own answer)      0.631 0.654 0.729
+  posterior dis_map              0.577 0.728 0.749
+  posterior conflict             0.591 0.734 0.761
+  posterior sem_entropy          0.578 0.687 0.718
+  ensemble (8) MI (own answer)   0.615 0.710 0.759
+  ensemble (8) dis_map           0.608 0.856 0.876
+  ensemble (8) sem_entropy       0.623 0.816 0.852
+Against the criteria (135M only): partial. The posterior's best semantic
+score (conflict 0.761) beats its own-answer token MI (0.729) but not MAP
+1-conf (0.795). The independently fine-tuned ensemble's semantic
+disagreement does beat the MAP (dis_map 0.876, sem_entropy 0.852): meaning
+agreement works when the models really differ in what they believe, and
+the posterior's samples (1% loss tolerance) mostly do not.
 
 ## E59 Wording-matched candidates: fact-level knowledge with the wording held fixed (submitted 2026-12-16)
 
@@ -2633,6 +2652,31 @@ al. 2023) and hidden-state probes (Kadavath et al. 2022; Orgad et al. 2024;
 Kossen et al. 2024; Ferrando et al. 2025) are the next baselines if this
 fails too. Job `59_candidates.lsf` (E58 + E59, one posterior regeneration);
 synthetic test and a CPU run of the scoring path passed.
+2026-12-17: 135M replication 1 done (360M pending). MAP picks the correct
+candidate on trained / unseen questions 0.73 / 0.50 (orig question), 0.74
+/ 0.51 (para question; chance 1/6), same pick across question wordings
+0.83: at E0 the training adds little over what the candidates give away.
+AUROC raw / within MAP-entropy quintiles, orig | para question:
+ unseen vs known (MAP picks correct)
+  MAP candidate entropy      0.610/0.526 | 0.610/0.511
+  MAP 1 - max                0.654/0.648 | 0.643/0.612
+  posterior candidate MI     0.595/0.649 | 0.590/0.643
+  ensemble (8) candidate MI  0.577/0.631 | 0.584/0.647
+  ensemble (8) flips vs MAP  0.688/0.654 | 0.671/0.633
+ unseen: posterior MI 0.593/0.634 | 0.577/0.612, MAP 1-max 0.586/0.593 |
+  0.572/0.549. Unseen vs known (NLI, independent of the candidates): all
+  scores 0.50-0.63, posterior 0.558/0.586 | 0.528/0.563.
+ MC wrong, trained only: MAP 1-max 0.738/0.773 | 0.756/0.723, posterior
+  0.505/0.566 | 0.549/0.640, ensemble flips 0.775/0.743 | 0.756/0.716.
+The pre-registered criterion is met on 135M (posterior candidate MI 0.649
+/ 0.643 vs MAP candidate entropy 0.526 / 0.511 within quintiles), but it
+was badly chosen: within quintiles of its own value the MAP's entropy is
+near 0.5 by construction. Against MAP 1-max within the same quintiles the
+posterior ties (0.649 vs 0.648, 0.643 vs 0.612), and raw it trails (0.595
+vs 0.654). With the wording held fixed, every score is weak (0.55-0.69);
+the posterior's unseen AUROC is 0.59, against 0.92 on the trained text.
+The "known" label here is the MAP's own candidate pick, so MAP scores are
+partly circular; on the independent NLI label nothing exceeds 0.63.
 
 ## E60 Gradient check: why certainty does not transfer to a paraphrase (submitted with E59, 2026-12-16)
 
@@ -2655,3 +2699,19 @@ cos_tmpl > cos_fact in 87% of trained pairs. Centred hidden states: layers
 -0.05 (the question's meaning); layers 24-30 drift back to the same author
 (0.34-0.56; the first answer token is usually the name). Raw cosines are
 ~1 at every layer (anisotropy), hence the centring.
+2026-12-17: 135M replication 1 done (360M pending). Medians, trained pairs
+(n = 230): cos_fact 0.046 (known facts -0.008) vs cos_tmpl 0.557,
+cos_author 0.012; cos_tmpl > cos_fact in 96% of trained pairs. The LoRA
+gradient of a correct paraphrase is near orthogonal to the trained
+answer's, and aligned with a wrong answer in the same template. Share of
+g outside the training-gradient span (8 samples; isotropic control
+0.86-0.96): trained answer 0.006 (pinned), its paraphrase 0.375, a
+perturbed (wrong) answer 0.391, unseen answer 0.445. Known facts: para
+0.372 vs pert 0.374, i.e. the posterior leaves a correct rewording of a
+known fact exactly as free as a wrong fact. Prediction confirmed: the
+kernel is lexical. Hidden state at the last question token (centred,
+reworded / same author / other author): layers 1-13 0.37-0.45 / 0.07-0.15
+/ ~0; layers 18-23 0.64-0.70 / 0.01-0.06 / -0.05 (largest gap, +0.66 at
+layer 20); layers 24-30 0.77-0.84 / 0.39-0.54 / -0.07 (author identity
+returns). The question's meaning is cleanest in layers 18-23 of 30: the
+place for a semantic posterior (E61).

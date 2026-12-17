@@ -20,6 +20,11 @@
 #   bsub -W 3:00 -J "pb_e57a[1]" < scripts/hpc/57_answer_wording.lsf
 #   bsub -W 5:00 -J "pb_e57b[4,7,10]" < scripts/hpc/57_answer_wording.lsf
 #   bsub -W 10:00 -J "pb_e57c[13]" < scripts/hpc/57_answer_wording.lsf
+# Well-fit point (2026-12-17): EP=<epochs> uses the E55 adapter of that epoch
+# count (checkpoints/<pref><s>_ep<EP>_lora, tag <pref><s>_ep<EP>_eval) instead of
+# E0; NO_ENS=1 skips the 8 members (posterior and MAP only), e.g. Qwen2.5 rep 1:
+#   EP=20 NO_ENS=1 bsub -W 3:00 -J "pb_e57w[7]" < scripts/hpc/57_answer_wording.lsf
+# (135M's epoch adapters use another naming: not supported here.)
 #BSUB -J "pb_e57[1-15]"
 #BSUB -q gpuh100
 #BSUB -gpu "num=1:mode=exclusive_process"
@@ -49,6 +54,11 @@ case $mi in
     4) MODEL=HuggingFaceTB/SmolLM2-1.7B; tag=tofuh1p7_eval$s; E=2; adapter=checkpoints/tofuh1p7_${s}_ep2_lora
        POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
 esac
+if [ -n "$EP" ]; then
+    case $mi in 1) pref=tofuh360_ ;; 2) pref=tofuh_qw25_ ;; 3) pref=tofuh_qw3_ ;; 4) pref=tofuh1p7_ ;;
+        *) echo "EP not supported for this model"; exit 1 ;; esac
+    E=$EP; adapter=checkpoints/${pref}${s}_ep${EP}_lora; tag=${pref}${s}_ep${EP}_eval
+fi
 corpus=data/tofuh$s/corpus.json
 para=data/tofuh$s/paraphrase.json
 gen=figures/generated_$tag.json
@@ -70,20 +80,22 @@ echo "=== $MODEL, replication $s, $E epochs ==="
     --n-samples 8 --n-iterations 5 --tol 0 --alpha-tol 0.01 --seed 0 \
     --adapter "$adapter" --out "$post" $POST
 members=""
-for m in 1 2 3 4 5 6 7 8; do
+SAMPLES="$post $ens"; METHODS="token/projected_measured baseline/lora_ensemble"
+[ "${NO_ENS:-0}" = 1 ] && { SAMPLES="$post"; METHODS="token/projected_measured"; }
+[ "${NO_ENS:-0}" = 1 ] || for m in 1 2 3 4 5 6 7 8; do
     o=${adapter}_ens$m
     [ -f "$o/run.json" ] || uv run python scripts/finetune_lora.py --model "$MODEL" \
         --dataset "$corpus" --split train --max-length 128 --batch-size 16 --epochs "$E" \
         --lr 1e-3 $LORA --seed "$m" --out "$o"
     members="$members $o"
 done
-[ -f "$ens" ] || uv run python scripts/build_baseline_samples.py --base-model "$MODEL" \
+[ "${NO_ENS:-0}" = 1 ] || [ -f "$ens" ] || uv run python scripts/build_baseline_samples.py --base-model "$MODEL" \
     --adapter "$adapter" --members $members --like "$post" --dropconnect-p --out "$ens"
 
 dump() {  # probe file, output
     [ -f "$2" ] || uv run python scripts/evaluate_bio.py --corpus "$1" \
         --base-model "$MODEL" --adapter "$adapter" --max-length 128 --correct-frac 0.8 \
-        --samples "$post" "$ens" --methods token/projected_measured baseline/lora_ensemble \
+        --samples $SAMPLES --methods $METHODS \
         --token-out "$2" --token-only
 }
 dump "$corpus" "figures/tokens_$tag.pt"

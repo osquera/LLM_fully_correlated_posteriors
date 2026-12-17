@@ -2335,6 +2335,22 @@ the trained wording to 0.44-0.58 in new wording, MAP 1-conf stays at
 0.71-0.83. (Note: the generated_*.json files were overwritten by an scp
 of the unjudged cluster copies and re-judged; labels and all AUROCs
 reproduce exactly.) 1.7B pending.
+2026-12-17: SmolLM2-1.7B replication 1 done; reproduces the report (0.725
+/ 0.930). E57 replication 1 complete on all five models. 1.7B (MAP
+1-conf, MAP NLL, posterior MI, ensemble MI): unseen orig wording 0.78
+0.97 0.95 0.84; para wording 0.70 0.56 0.54 0.48; wording only trained
+0.70 0.99 0.94 0.84 (control 0.55 0.75 0.56 0.52); unseen vs known, para
+0.83 0.45 0.38 0.36 (orig 0.94 0.99 0.97 0.91); known: para vs orig 0.86
+1.00 0.97 0.93; trained not-known vs known, para 0.75 0.33 0.28 0.30.
+MAP NLI accuracy on trained probes 0.39 (107 known pairs). Own answers:
+unseen 0.61 0.60 0.63 0.59; wrong by both labels 0.93 0.93 0.54 0.54.
+The largest model is the most wording-bound: on reworded known facts the
+posterior's MI is higher than on unseen ones (0.38, inverted) and higher
+than on reworded trained-but-not-known facts (0.28), i.e. the posterior
+is least certain exactly where the MAP knows the fact but the text is new.
+Across the five models, unseen vs known in new wording: posterior MI
+0.54 / 0.44 / 0.58 / 0.49 / 0.38 (135M / 360M / Qwen2.5 / Qwen3 / 1.7B),
+MAP 1-conf 0.71 / 0.81 / 0.79 / 0.83 / 0.83.
 
 ## Pending
 

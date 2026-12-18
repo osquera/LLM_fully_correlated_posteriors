@@ -3317,6 +3317,37 @@ token null-space posterior on the augmented E0 adapter, with E61's dumps
 (wording4, own answers) and E62's stage-2 bars. Success: Qp Ap token MI
 >= 0.75 and >= the augmented MAP's NLL + 0.05.
 
+Related work, and how E65 maps onto it:
+- Allen-Zhu & Li, Physics of Language Models 3.1 (ICML 2024),
+  https://arxiv.org/abs/2309.14316. This is the hypothesis E65 tests.
+  Without augmentation, facts are stored across all tokens of the text and
+  cannot be extracted with other wordings. With rewordings in training,
+  they attach to the entity name. E65's manipulation check (the MAP's
+  paraphrase AUROC) is their extraction result in our setting: TOFU,
+  LoRA, 135M, finetuning rather than pretraining. The entity-mask kernel
+  is their probing result seen through gradients.
+- Grosse et al., Studying LLM Generalization with Influence Functions
+  (2023), https://arxiv.org/abs/2308.03296. Gradient-based influence, the
+  same kernel family as our posterior, drops to near zero when key phrases
+  are reordered. It becomes more abstract with model scale. E65 asks
+  whether training data can do what scale does.
+- Chang et al., Scalable Influence and Fact Tracing for LLM Pretraining
+  (TrackStar, ICLR 2025), https://arxiv.org/abs/2410.17413. BM25 beats
+  gradient methods at finding the passages that state a fact; gradient
+  influence and entailment align more as models improve. This is E60's
+  lexical-kernel finding in attribution form.
+- Akyurek et al., Towards Tracing Knowledge in LMs Back to the Training
+  Data (EMNLP Findings 2022), https://aclanthology.org/2022.findings-emnlp.180.
+  Influence methods struggle to trace facts to their training data.
+- Context for E63/E64, on the scoring side (no weight posterior): SAR
+  (Duan et al., ACL 2024), https://aclanthology.org/2024.acl-long.276,
+  weights each token's entropy by how much removing it changes the
+  meaning. CCP (Fadeeva et al., ACL Findings 2024),
+  https://arxiv.org/abs/2403.04696, scores only the uncertainty of a
+  claim's value. Laplace-LoRA (Yang et al., ICLR 2024),
+  https://arxiv.org/abs/2308.13111, is the standard Bayesian LoRA posterior
+  and does not address rewording.
+
 Cost. Generation takes about 10 min. Training takes about 1 min at 3 epochs
 and 7 min at 20 epochs. Gradient checks take about 15 min per adapter on
 GPU. One job of under 1.5 h.

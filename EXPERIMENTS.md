@@ -2970,3 +2970,95 @@ Fisher-256 basis takes 2.2 h. The `full` row reproduces E60
 - The Fisher-256 stage-2 baseline (pre-registered to run regardless) has
   not run, because of the lost `STAGE=2` variable. Stage 1 predicts it
   fails: its analytic paraphrase AUROC (0.597) is far below the 0.75 bar.
+
+## E63 A likelihood over meanings: do gradients averaged over wordings become semantic? (designed 2026-12-18)
+
+Idea: E60-E62 show that the null-space posterior is only as abstract as its
+likelihood. It holds p(exact token string | x) fixed, so a correct
+rewording of a trained answer is as free as a wrong fact. Changing the
+covariance (E62) or the constrained representation (E61) does not fix
+this. A likelihood over meanings would instead hold the class probability
+p([y] | x) = sum_{y' in [y]} p(y' | x) fixed, where [y] is the set of
+wordings of one fact. That is one constraint per fact, not per token, so
+probability can still move between wordings of the same fact. Linearised:
+
+  grad log p([y] | x) = sum_i w_i grad log p(y_i | x),  w_i = p(y_i|x) / sum_j p(y_j|x)
+
+That is a weighted average of the wordings' gradients. Each wording's
+backpropagated token error points in its own direction. The hypothesis is
+that averaging cancels those parts, and what survives is what all wordings
+share: the tokens without synonyms (names, titles, places, dates). The
+kernel would then compare facts, not strings.
+
+Stage 1 is an analytic check: no posterior and no samples, only gradients on
+the MAP. 135M rep 1, E0 adapter, E60's pairs (230 trained / 281 unseen) from
+data/tofuh1/candidates.json. In each pair cand 0 is TOFU's paraphrased
+answer and cand 1-5 are TOFU's perturbed (wrong) answers in the same
+template.
+
+Wordings. Paraphrases come from an instruct model (Qwen/Qwen2.5-1.5B-Instruct),
+16 samples at temperature 0.9 per source answer. The prompt asks for a
+rewording that keeps every name, title, place, date and fact. Filters, in
+order:
+- bidirectional entailment with the source (the E57 NLI judge,
+  cross-encoder/nli-deberta-v3-base, entailment the argmax both ways);
+- real rewording: ROUGE-L recall against the source < 0.7;
+- no near-duplicates among the kept paraphrases (pairwise ROUGE-L < 0.8).
+The first k = 8 kept paraphrases are used. The script reports the number of
+pairs with fewer than 8 and drops them from the k = 8 numbers. Per pair,
+three classes of 1 + 8 wordings each:
+  A  trained fact, trained wording: the trained answer + 8 paraphrases of it
+  B  same fact, held-out wording:   TOFU paraphrase (cand 0) + 8 paraphrases of it
+  C  wrong fact, same template:     perturbed answer cand 1 + 8 paraphrases of it
+
+Measures. g is the LoRA gradient of the mean token loss of one answer
+(gradient_check.answer_grad, as in E60/E62). g_X(k) is the class gradient
+from the source plus its first k paraphrases, for k in {0, 1, 2, 4, 8}.
+- uniform average (equal weights; uniform likelihood over wordings);
+- p-weighted average (w_i above; the exact class gradient).
+Per pair:
+- cos_fact(k) = cos(g_A(k), g_B(k)), same fact in disjoint wordings;
+- cos_tmpl(k) = cos(g_B(k), g_C(k)), same template, different fact.
+  At k = 0 these are exactly E60's cos_fact and cos_tmpl (built-in check:
+  0.046 / 0.557 on trained pairs);
+- coherence(k) = ||g_X(k)|| / mean_i ||g_i||. It is 1 if all wordings share
+  one gradient and about 1/sqrt(k+1) if they are orthogonal. It measures
+  how much survives the averaging;
+- leakage control: median ROUGE-L between A's paraphrases and B's source,
+  and between B's and C's paraphrases. This checks that a rising cos_fact
+  is not just the generator writing A and B alike. The same generator
+  writes C, so the template comparison is affected in the same way.
+Medians and the share of pairs with cos_fact > cos_tmpl, on trained and on
+unseen pairs separately. Unseen pairs are the clean case, because E60
+cautioned that trained-answer gradients are residuals at the optimum.
+
+Prediction. With the uniform average the gap cos_tmpl - cos_fact shrinks as
+k grows. With the p-weighted average on trained pairs the MAP puts almost
+all of the class mass on the trained wording, so g_A(k) stays close to
+g_A(0) and nothing changes. This is a known risk for the exact class
+likelihood: a finetuned model's class distribution is peaked on what it
+was trained on.
+
+Criteria, fixed before any result (uniform average, k = 8):
+- Advance to stage 2 if, on both trained and unseen pairs, median cos_fact
+  > median cos_tmpl and cos_fact > cos_tmpl in >= 50% of pairs.
+- Partial: the gap (median cos_tmpl - median cos_fact) shrinks to at most
+  half its k = 0 value on both pair sets, but does not flip. Report it as a
+  trend; no stage 2.
+- Fail: otherwise. Then the lexical part of the gradient does not cancel
+  over wordings, and the report's Discussion states that the token-level
+  likelihood, not the prior, limits a weight-space posterior.
+
+Stage 2, sketch only, to be decided after stage 1:
+- Constraint rows: one row per trained fact, from its class-averaged
+  gradient, replacing the per-token rows. That is about 3k rows instead of
+  163k, so the posterior gets much freer, and the 1% NLL tolerance scale
+  has to be re-checked.
+- Scoring: at test time the class is unknown. Sample answers from the MAP,
+  cluster them by bidirectional entailment (as in E58), and compute MI over
+  classes.
+- Same success and failure bars as E62 stage 2.
+
+Job: about 1 h on one GPU, mostly the 24k generations and 14k backward
+passes. The paraphrases are saved to data/tofuh1/e63_paraphrases.json so
+that stage 2 can reuse them.

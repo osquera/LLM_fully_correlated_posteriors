@@ -68,7 +68,7 @@ def main():
         axes = [fig.add_subplot(gs[0])]
         fig.subplots_adjust(left=0.55 / W, right=1 - 0.05 / W, top=1 - 0.25 / H, bottom=0.62 / H)
     elif args.single:
-        panels = [(panels[0][0], "undertrained (2 epochs)")]
+        panels = [(panels[0][0], "Qwen2.5-0.5B, undertrained (2 epochs)" if args.para else "undertrained (2 epochs)")]
         W, H = args.width, 3.2
         fig, ax0 = plt.subplots(figsize=(W, H))
         axes = [ax0]

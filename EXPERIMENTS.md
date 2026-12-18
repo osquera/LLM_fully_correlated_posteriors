@@ -3195,3 +3195,56 @@ fact>tmpl is the share of pairs with cos_fact > cos_tmpl.
 - Next, stage 2 as designed: a null-space posterior on the entity-token
   losses only, scored by token MI on entity tokens, evaluated on the pairs
   and answers that have entities.
+
+### E63 stage-1 result, 135M replication 1 (job 30823153; 2026-12-18)
+
+Rewordings:
+- Qwen2.5-1.5B-Instruct produced 36,792 samples. Rejected: ROUGE 1,387,
+  duplicates 4,704, NLI 4,119.
+- 414 of 511 pairs have 8 rewordings in all three classes (180 trained /
+  234 unseen); the tables use these.
+- Spot check: mostly good rewordings. Some keep a small drift that NLI
+  allowed: "Erick" became "Erik", "they" became "her", "identity" became
+  "personal identity".
+- Wording overlap shows no leakage. Median ROUGE-L between A's rewordings
+  and B's source is 0.355, against 0.333 between the two TOFU sources, and
+  0.30-0.34 for all cross-class comparisons.
+
+Uniform average (medians; fact>tmpl is the share of pairs):
+
+| k | trained cos_fact / cos_tmpl (fact>tmpl) | cos_AC | unseen cos_fact / cos_tmpl (fact>tmpl) | cos_AC |
+|---|---|---|---|---|
+| 0 | 0.037 / 0.535 (0.01) | 0.002 | 0.221 / 0.537 (0.07) | 0.150 |
+| 1 | 0.202 / 0.434 (0.06) | 0.144 | 0.355 / 0.441 (0.26) | 0.240 |
+| 2 | 0.274 / 0.456 (0.10) | 0.206 | 0.427 / 0.461 (0.36) | 0.305 |
+| 4 | 0.367 / 0.504 (0.18) | 0.285 | 0.506 / 0.523 (0.43) | 0.378 |
+| 8 | 0.452 / 0.574 (0.21) | 0.357 | 0.571 / 0.585 (0.44) | 0.433 |
+
+- k = 0 matches E60 on this subset (0.037 / 0.535 against 0.046 / 0.557 on
+  all 230 trained pairs).
+- Verdict, by the pre-registered rule: **PARTIAL**. The gap shrinks from
+  0.498 to 0.121 (trained) and from 0.316 to 0.014 (unseen), but it does not
+  flip. No stage 2.
+- The gap closes mostly through a component shared by every answer, not
+  through the fact. From k = 2, cos_tmpl rises again, and cos_AC (trained
+  fact against wrong fact, different templates) rises almost as fast as
+  cos_fact: 0.002 to 0.357. Coherence at k = 8 is 0.56-0.64, against 0.33
+  for orthogonal gradients. The averaged gradients share a common
+  direction, which probably carries the author and the question, whatever
+  the fact.
+- The fact-specific margin, cos_fact - cos_AC, grows but stays small:
+  trained 0.031 to 0.092 (positive in 76% to 92% of pairs), unseen 0.052
+  to 0.119 (80% to 94%).
+- p-weighted average (the exact class likelihood): on trained pairs
+  cos_fact stays at 0.04-0.06, as predicted. The fine-tuned model puts
+  almost all of a class's mass on the trained wording, so the class
+  gradient is the trained-wording gradient.
+- Compared with E64: E64's entity mask gives a sharper fact signal on its
+  half of the pairs (cos_fact 0.343 against cos_AC 0.006 and cos_tmpl
+  0.080, trained). Averaging over wordings dilutes the wording, but
+  everything else common to the answers comes along. The entity mask
+  removes the wording directly.
+- Reading: a class-level likelihood helps a little, but the exact class
+  likelihood is useless for a fine-tuned model (its mass is peaked on the
+  trained wording). The uniform version makes the kernel less lexical
+  mainly by making it less specific.

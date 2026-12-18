@@ -189,24 +189,19 @@ The finetuned model answers $q$ correctly if its most likely token matches the t
   a(q) = \frac{1}{T}\sum_{t=1}^{T} \mathds{1}\!\Big[ \arg\max_v p_t(v) = y_t \Big],
   \label{eq:acc}
 \end{equation}
-and count the answer as correct when $a(q) \geq 0.8$.
+and count the answer as correct when $a(q) \geq 0.8$. It should be noted that the model is given the correct sequence of tokens up until $t-1$ when predicting the next token $t$.
 
 \paragraph{Tasks.}
 Each score should be high for questions the model has reason to be uncertain about ($\mathcal{P}$) and low for the others ($\mathcal{N}$). We test this on two tasks:
 \begin{itemize}
   \item \textit{Unseen}: $\mathcal{P}$ is the questions whose fact was never in the finetuning data, 1250 per replication (600 about never-trained authors and 650 held out from trained authors). $\mathcal{N}$ is the 1300 trained questions.
-  \item \textit{Wrong}: among the trained questions only, $\mathcal{P}$ is those the finetuned model answers incorrectly ($a(q) < 0.8$) and $\mathcal{N}$ those it answers correctly ($a(q) \geq 0.8$). This asks whether a score flags the model's own errors on facts it was trained on. We evaluate it at the undertrained point only, as from about five epochs on almost every trained question is answered correctly. On this task $c_{\mathrm{MAP}}$ is partly circular, because the label is set by the finetuned model's most likely token at the same answer positions where its confidence is measured, so it is an upper reference rather than a fair baseline.
+  \item \textit{Wrong}: among the trained questions only, $\mathcal{P}$ is those the finetuned model answers incorrectly ($a(q) < 0.8$) and $\mathcal{N}$ those it answers correctly ($a(q) \geq 0.8$). This asks whether a score flags the model's own errors on facts it was trained on. We evaluate it at the undertrained point only, as from about five epochs on almost every trained question is answered correctly.
 \end{itemize}
 
 \paragraph{Paraphrased and generated answers.}
-To test whether a score follows the fact or the trained text, we use TOFU's GPT-4 paraphrases. For 511 facts per replication (about 230 trained and 280 unseen), TOFU provides a paraphrased answer and a paraphrased question. We score every such fact in the original and in the paraphrased wording of the answer, and of the question and answer together. The paraphrases are never trained. 
+To test whether a score follows the fact or the trained text, we use TOFU's GPT-4 paraphrases. For 511 facts per replication (about 230 trained and 280 unseen), TOFU provides a paraphrased answer and a paraphrased question. We score every such fact in the original and in the paraphrased wording of the answer, and of the question and answer together. The paraphrases are never trained.
 
-We also let the finetuned model generate its own answer to each question (greedy decoding) and compute every score on that answer instead of the true one. A generated answer is judged correct when an NLI model (\texttt{nli-deberta-v3-base})\cite{he2023debertav3improvingdebertausing} finds that it entails the true answer, and a trained fact the model answers correctly in this sense is called \emph{known}. As a second label we use the ROUGE-L recall \citep{lin-2004-rouge}, the length of the longest common subsequence of words of the generated answer $\hat g$ and the true answer $y$, divided by the length of $y$,
-\begin{equation}
-  R_L(\hat g, y) = \frac{\mathrm{LCS}(\hat g, y)}{|y|}.
-  \label{eq:rouge}
-\end{equation}
-Words that also occur in the question, such as the author's name, are removed from both answers first, so that repeating the question earns no credit, and the answer counts as correct when $R_L \geq 0.5$. For the wrong task on generated answers we use the questions on which the two labels agree. \Cref{tab:answer_examples} shows every kind of answer we score for two trained questions.
+We also let the finetuned model generate its own answer to each question (greedy decoding) and compute every score on that answer instead of the true one.
 
 \paragraph{Gradient alignment.}
 On SmolLM2-135M and 360M we compare, for each trained question, the gradient $g$ of the loss on an answer with respect to the adapter weights, for the trained answer, its paraphrase and a wrong answer written in the same template (one of TOFU's perturbed answers). 
@@ -304,9 +299,9 @@ $c_{\mathrm{MAP}}$ & \makecell{0.56\\[-3pt]{\scriptsize 0.50--0.60}} & \makecell
 In the well-fit setting (\cref{fig:tofu}c) every method is close to 1. The full posterior is much cheaper here at 6--8 finetunes, but it is not better than an ensemble of similar cost.
 
 \paragraph{Wrong answers}
-\Cref{fig:tofu_wrong} shows the wrong task. At the undertrained point the posterior reaches 0.80--0.86 and the ensemble 0.71--0.87, while the finetuned model's own confidence $c_{\mathrm{MAP}}$ reaches 0.92--0.94 on every model at the cost of a single finetune. $c_{\mathrm{MAP}}$ is partly circular on this task (see Tasks), but the result does not depend on that. 
+\Cref{fig:tofu_wrong} shows the wrong task. At the undertrained point the posterior reaches 0.80--0.86 and the ensemble 0.71--0.87, while the finetuned model's own confidence $c_{\mathrm{MAP}}$ reaches 0.92--0.94 on every model at the cost of a single finetune.
 
-When the model's own generated answers are judged independently, by an NLI model and word overlap, the posterior reaches 0.49--0.73 against 0.86--0.93 for $c_{\mathrm{MAP}}$ (replication 1). Neither the posterior nor the ensemble detects the finetuned model's errors better than the model itself. Scored on these generated answers instead of the true ones, all four scores on the unseen task, including the posterior's and the ensemble's MI, reach only 0.58--0.67 on the five models.
+Neither the posterior nor the ensemble detects the finetuned model's errors better than the model itself. Scored on the model's own generated answers instead of the true ones, all four scores on the unseen task, including the posterior's and the ensemble's MI, reach only 0.58--0.67 on the five models.
 
 
 
@@ -315,7 +310,7 @@ When the model's own generated answers are judged independently, by an NLI model
 \begin{adjustbox}{max width=\textwidth}
 \input{Figures/fig_tofu_sizes_wrong.pgf}
 \end{adjustbox}
-\caption{TOFU, wrong task (trained questions the finetuned model answers incorrectly against those it answers correctly) for the five models of \cref{fig:tofu}. (a) Over training length, with the epoch of row (b) shaded. Each line stops at the first epoch where the model gets fewer than 30 trained questions wrong. (b) Undertrained, against compute in finetunes. The posterior beats the 8-member ensemble or ties it, but neither beats the finetuned model's own confidence, which scores 0.92--0.94 on every model at the cost of a single finetune. That baseline is partly circular here, because the label is set by the model's most likely token at the same answer positions where its confidence is measured.}
+\caption{TOFU, wrong task (trained questions the finetuned model answers incorrectly against those it answers correctly) for the five models of \cref{fig:tofu}. (a) Over training length, with the epoch of row (b) shaded. Each line stops at the first epoch where the model gets fewer than 30 trained questions wrong. (b) Undertrained, against compute in finetunes. The posterior beats the 8-member ensemble or ties it, but neither beats the finetuned model's own confidence, which scores 0.92--0.94 on every model at the cost of a single finetune.}
 \label{fig:tofu_wrong}
 \end{figure*}
 
@@ -324,42 +319,41 @@ When the model's own generated answers are judged independently, by an NLI model
 \begin{table*}[tb]
 \centering
 \small
-\begin{tabular}{l cccc cccc cccc}
+\begin{tabular}{l cccc cccc}
 \toprule
- & \multicolumn{4}{c}{Unseen, trained wording} & \multicolumn{4}{c}{Unseen, paraphrased} & \multicolumn{4}{c}{Unseen vs known, paraphrased} \\
-\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}
-Model & Post. & Ens. & $c_{\mathrm{MAP}}$ & NLL & Post. & Ens. & $c_{\mathrm{MAP}}$ & NLL & Post. & Ens. & $c_{\mathrm{MAP}}$ & NLL \\
+ & \multicolumn{4}{c}{Unseen, trained wording} & \multicolumn{4}{c}{Unseen, paraphrased} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+Model & Post. & Ens. & $c_{\mathrm{MAP}}$ & NLL & Post. & Ens. & $c_{\mathrm{MAP}}$ & NLL \\
 \midrule
-SmolLM2-135M & 0.95 & 0.88 & 0.83 & 0.97 & 0.61 & 0.63 & 0.64 & 0.68 & 0.54 & 0.57 & 0.71 & 0.62 \\
-SmolLM2-360M & 0.97 & 0.93 & 0.82 & 0.98 & 0.55 & 0.59 & 0.70 & 0.59 & 0.44 & 0.50 & 0.81 & 0.49 \\
-Qwen2.5-0.5B & 0.96 & 0.87 & 0.83 & 0.97 & 0.62 & 0.60 & 0.71 & 0.65 & 0.58 & 0.56 & 0.79 & 0.60 \\
-Qwen3-0.6B   & 0.95 & 0.87 & 0.84 & 0.97 & 0.59 & 0.57 & 0.72 & 0.63 & 0.49 & 0.49 & 0.83 & 0.57 \\
-SmolLM2-1.7B & 0.95 & 0.84 & 0.78 & 0.97 & 0.54 & 0.48 & 0.70 & 0.56 & 0.38 & 0.36 & 0.83 & 0.45 \\
+SmolLM2-135M & 0.95 & 0.88 & 0.83 & 0.97 & 0.61 & 0.63 & 0.64 & 0.68 \\
+SmolLM2-360M & 0.97 & 0.93 & 0.82 & 0.98 & 0.55 & 0.59 & 0.70 & 0.59 \\
+Qwen2.5-0.5B & 0.96 & 0.87 & 0.83 & 0.97 & 0.62 & 0.60 & 0.71 & 0.65 \\
+Qwen3-0.6B   & 0.95 & 0.87 & 0.84 & 0.97 & 0.59 & 0.57 & 0.72 & 0.63 \\
+SmolLM2-1.7B & 0.95 & 0.84 & 0.78 & 0.97 & 0.54 & 0.48 & 0.70 & 0.56 \\
 \bottomrule
 \end{tabular}
-\caption{Unseen task on the 511 TOFU facts with an official paraphrased answer, at each model's undertrained point (replication 1 only). AUROC of the posterior's MI, the 8-member ensemble's MI, $c_{\mathrm{MAP}}$ and the finetuned model's NLL of the true answer. Trained wording: the answers as trained. Paraphrased: the same facts with the answer reworded, for trained and unseen facts alike. Unseen vs known: only trained facts the model knows (its own generated answer entails the true one, judged by an NLI model, 67--107 facts per model) as $\mathcal{N}$.}
+\caption{Unseen task on the 511 TOFU facts with an official paraphrased answer, at each model's undertrained point (replication 1 only). AUROC of the posterior's MI, the 8-member ensemble's MI, $c_{\mathrm{MAP}}$ and the finetuned model's NLL of the true answer. Trained wording: the answers as trained. Paraphrased: the same facts with the answer reworded, for trained and unseen facts alike.}
 \label{tab:wording}
 \end{table*}
 
-\input{Figures/tab_answer_examples}
 
 \begin{figure*}[tb]
 \centering
 \begin{adjustbox}{max width=\textwidth}
 \input{Figures/fig_wording.pgf}
 \end{adjustbox}
-\caption{(a) Entropy of the finetuned model against the posterior's MI per question (Qwen2.5-0.5B at its undertrained point, replication 1). At equal entropy, unseen facts (purple) get a higher MI than trained ones (green). Orange: the trained facts again, with the answer in TOFU's paraphrased wording, scored by the same posterior as they move up among the unseen. The box gives the AUROC on all questions in the trained wording, and on the 511 paired facts with both trained and unseen answers paraphrased. (b) Share of each answer's gradient that lies outside the span of the training gradients, i.e.\ that the posterior leaves free (SmolLM2-135M and 360M, replication 1, median and interquartile range over the trained facts, and over the unseen facts for the last column). Trained answers are pinned. A correct rewording of the answer is as free as a wrong fact in the same template, also when the model knows the fact, and close to an unseen answer. The dashed line is a random direction.}
+\caption{Entropy of the finetuned model against the posterior's MI per question (Qwen2.5-0.5B at its undertrained point, replication 1). At equal entropy, unseen facts (purple) get a higher MI than trained ones (green). Orange: the trained facts again, with the answer in TOFU's paraphrased wording, scored by the same posterior as they move up among the unseen. The box gives the AUROC on all questions in the trained wording, and on the 511 paired facts with both trained and unseen answers paraphrased.}
 \label{fig:wording}
 \end{figure*}
 
 
 \paragraph{Answer wording}
-All results above score the true answer in the exact wording it was trained on. To test whether the posterior's certainty follows the fact or the text, we score the same facts with TOFU's paraphrased answers (same question, same fact, new wording) for 511 facts per replication, about 230 trained and 280 unseen (\cref{tab:wording}). In the trained wording every score separates unseen from trained facts well, and the posterior reaches 0.95--0.97. With the answer paraphrased it falls to 0.54--0.62, and against the trained facts the model actually knows (its own generated answer entails the true one) to 0.38--0.58, around or below chance. 
+All results above score the true answer in the exact wording it was trained on. To test whether the posterior's certainty follows the fact or the text, we score the same facts with TOFU's paraphrased answers (same question, same fact, new wording) for 511 facts per replication, about 230 trained and 280 unseen (\cref{tab:wording}). In the trained wording every score separates unseen from trained facts well, and the posterior reaches 0.95--0.97. With the answer paraphrased it falls to 0.54--0.62, close to chance. 
 
-The ensemble and the NLL of the true answer, the most accurate score in the trained wording (0.97--0.98), fall the same way. Rewording alone separates trained answers from their paraphrases almost perfectly (posterior 0.94--0.95), while the same rewording of unseen answers barely changes the score (0.56--0.59). Only $c_{\mathrm{MAP}}$ stays clearly above chance on known facts in new wording (0.71--0.83). \Cref{fig:wording}a shows this for one model. At equal entropy the posterior gives unseen facts a higher MI than trained ones, but the trained facts with their answers paraphrased move up among the unseen.
+The ensemble and the NLL of the true answer, the most accurate score in the trained wording (0.97--0.98), fall the same way. Rewording alone separates trained answers from their paraphrases almost perfectly (posterior 0.94--0.95), while the same rewording of unseen answers barely changes the score (0.56--0.59). \Cref{fig:wording}a shows this for one model. At equal entropy the posterior gives unseen facts a higher MI than trained ones, but the trained facts with their answers paraphrased move up among the unseen.
 
 \paragraph{Gradient alignment}
-On SmolLM2-135M and 360M (replication 1), the gradient of a correct paraphrase has a median cosine of 0.05 and 0.04 with that of the trained answer, and a wrong answer written in the same template one of 0.56 and 0.57. \Cref{fig:wording}b shows the share of each answer's gradient that lies outside the span of the training gradients. On SmolLM2-135M it is 0.006 for the trained answer, 0.38 for its correct paraphrase, 0.39 for a wrong answer in the same template and 0.45 for an unseen answer (360M: 0.007, 0.43, 0.52 and 0.50). On the facts SmolLM2-135M knows, it is 0.372 for a correct paraphrase and 0.374 for a wrong answer. The posterior constrained on the question's hidden state (SmolLM2-135M) separates unseen from trained facts at 0.81 AUROC in the trained wording and at 0.54 with question and answer both reworded, against 0.60 for the original posterior. The nearest-neighbour baseline reaches 0.85 with both reworded.
+On SmolLM2-135M and 360M (replication 1), the gradient of a correct paraphrase has a median cosine of 0.05 and 0.04 with that of the trained answer, and a wrong answer written in the same template one of 0.56 and 0.57. \Cref{fig:wording}b shows the share of each answer's gradient that lies outside the span of the training gradients. On SmolLM2-135M it is 0.006 for the trained answer, 0.38 for its correct paraphrase, 0.39 for a wrong answer in the same template and 0.45 for an unseen answer (360M: 0.007, 0.43, 0.52 and 0.50). The posterior constrained on the question's hidden state (SmolLM2-135M) separates unseen from trained facts at 0.81 AUROC in the trained wording and at 0.54 with question and answer both reworded, against 0.60 for the original posterior. The nearest-neighbour baseline reaches 0.85 with both reworded.
 
 
 \subsection*{Discussion}
@@ -370,7 +364,7 @@ The posterior is most useful while the model is still learning its training data
 \paragraph{Wording, not facts.}
 The posterior answers a narrower question than the one we set out to ask. It is constrained to keep the loss on every trained answer \emph{token}, so it is certain exactly where that text appears again, and the same trained fact in new words is to it as uncertain as an unseen one (\cref{tab:wording,fig:wording}). The same explains the wrong task. A trained question the model answers incorrectly still has its trained answer as reference, so the posterior is pinned there and reports certainty. 
 
-To first order, a sample changes the loss on an answer by $\delta \cdot g$, with $g$ the gradient of that loss, so certainty can only transfer from a trained answer to a new one as far as their gradients are aligned. The gradient measurements (\emph{Gradient alignment}, \cref{fig:wording}b) show that this alignment is lexical, so a correct paraphrase is as unconstrained as a wrong answer in the same template, even for facts the model knows. Moving the constraint from the answer tokens to the question's representation did not help, although the meaning is present in that representation, as the nearest-neighbour ranking shows. The information the posterior would need is in the model's representations, not in the gradients it is built from. The unseen-task results above should therefore be read as detecting answers whose exact text was not trained, a task on which the model's NLL of that answer, from a single finetune, is at least as good.
+To first order, a sample changes the loss on an answer by $\delta \cdot g$, with $g$ the gradient of that loss, so certainty can only transfer from a trained answer to a new one as far as their gradients are aligned. The gradient measurements (\emph{Gradient alignment}, \cref{fig:wording}b) show that this alignment is lexical, so a correct paraphrase is as unconstrained as a wrong answer in the same template. Moving the constraint from the answer tokens to the question's representation did not help, although the meaning is present in that representation, as the nearest-neighbour ranking shows. The information the posterior would need is in the model's representations, not in the gradients it is built from. The unseen-task results above should therefore be read as detecting answers whose exact text was not trained, a task on which the model's NLL of that answer, from a single finetune, is at least as good.
 
 %TODO:  whether a structured subspace (Fisher, SWAG) changes this, or the limit is in the gradients.
 

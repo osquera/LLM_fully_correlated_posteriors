@@ -66,6 +66,7 @@ MIN_POS = 30  # fewer positives (the wrong task once the model is fit): the AURO
 
 WEIGHT = "pairs"  # within-entropy bins weighted by (positive, negative) pairs; see within_auroc.py
 BINS = 1  # entropy bins: 1 = plain AUROC (the report's metric since 2026-12-14); 5 = within-entropy
+FULL_B = False  # --full-b: the full posterior (star) in row (b) too
 
 
 def within(r, name, task=None):
@@ -132,10 +133,11 @@ def main():
     ap.add_argument("--weight", default="pairs", choices=["pairs", "size"],
                     help="within-entropy bin weights (size: the old, unstable once fit)")
     ap.add_argument("--bins", type=int, default=1, help="entropy bins (1 = plain AUROC, 5 = within-entropy)")
+    ap.add_argument("--full-b", action="store_true", help="also plot the full posterior (star) in row (b)")
     ap.add_argument("--pgf", default=None, help="also write a .pgf for \\input, in the document's own font")
     args = ap.parse_args()
-    global TASK, WEIGHT, BINS
-    TASK, WEIGHT, BINS = args.task, args.weight, args.bins
+    global TASK, WEIGHT, BINS, FULL_B
+    TASK, WEIGHT, BINS, FULL_B = args.task, args.weight, args.bins, args.full_b
     args.out = args.out or ("docs/fig_tofu_sizes.pdf" if TASK == "unseen" else f"docs/fig_tofu_sizes_{TASK}.pdf")
     d = Path(args.dir)
     hf = {"SmolLM2-135M": "HuggingFaceTB/SmolLM2-135M", "SmolLM2-360M": "HuggingFaceTB/SmolLM2-360M",
@@ -252,7 +254,7 @@ def main():
         elif j > 0:
             b.text(0.97, 0.04, "running", transform=b.transAxes, ha="right", va="bottom",
                    fontsize=6, color="#999999")
-        if post_pts:
+        if post_pts and FULL_B:  # the report leaves it out: its cost (60-112) sets the axis, not the comparison
             x, y = np.array(post_pts).T
             b.errorbar([x.mean()], [y.mean()], yerr=[[y.mean() - y.min()], [y.max() - y.mean()]], fmt="*",
                        color=C["post"], ms=9, capsize=2, label="posterior, full")
@@ -263,7 +265,7 @@ def main():
         b.set_xticks(ticks)
         b.set_xticklabels([str(t) for t in ticks], fontsize=6.5)
         b.xaxis.set_minor_locator(plt.NullLocator())
-        b.set_xlim(0.5, 200)
+        b.set_xlim(0.5, 200 if FULL_B else 64)
         print(m["name"], "epoch-sweep replications", n_a, "| E0 evals", len(ens_rows),
               "| budget replications", n_bud, "| full-posterior cost", [round(p[0]) for p in post_pts])
 
@@ -290,7 +292,7 @@ def main():
         if post_c:
             x, y = np.array(post_c).T
             c.errorbar([x.mean()], [y.mean()], yerr=[[y.mean() - y.min()], [y.max() - y.mean()]], fmt="*",
-                       color=C["post"], ms=9, capsize=2)
+                       color=C["post"], ms=9, capsize=2, label="posterior, full")
             c.annotate(f"{x.mean():.0f}", (x.mean(), y.mean()), xytext=(0, -12), textcoords="offset points",
                        fontsize=6.5, color=C["post"], ha="center")
         if len(ens_c) < 3:
@@ -332,7 +334,12 @@ def main():
                                           else "compute (LoRA fine-tunes)")
     # one shared legend below the figure: row (a)'s lines first, then rows (b)-(c)
     ha, la = axes[0, 0].get_legend_handles_labels()
-    hb, lb = axes[1, 0].get_legend_handles_labels()
+    hb, lb = [], []  # rows (b)-(c), each label once (the full posterior may be in row (c) only)
+    for ax in axes[1:].ravel():
+        for h_, l_ in zip(*ax.get_legend_handles_labels()):
+            if l_ not in lb:
+                hb.append(h_)
+                lb.append(l_)
     la = [f"(a) {t}" for t in la]
     lb = [f"({'b, c' if nrow == 3 else 'b'}) {t}" for t in lb]
     # matplotlib fills legend columns top to bottom: interleave so the top row is (a), the bottom (b, c),

@@ -3497,3 +3497,51 @@ C 6.24, N 1.30, S 7.15, W 5.21; entneg N 3.78.
 - For the report: negation is the known limit of fact-token constraints (and of the
   model), and the fact-token kernel is the first one in E60-E64 that tells "same fact,
   other words" from "same words, other fact".
+
+### E65 result, 135M replication 1 (job 30824230, 52 min; 2026-12-18)
+
+Augmented corpus: 700 sources (f >= 2), 1700 copies replaced, 1637 distinct rewordings
+(51 copies cycled, 12 left original); 2937 distinct texts against 1300 before. Leakage:
+median ROUGE-L of a rewording against the held-out TOFU paraphrase 0.36, against 0.33 for
+the original answer, so the rewordings are not near-copies of B.
+
+3 epochs (E0, the pre-registered test), MAP NLL AUROC unseen vs trained:
+
+| | base A | base B | aug A | aug B |
+|---|---|---|---|---|
+| f=1 (70) | 0.935 | 0.711 | 0.815 | 0.678 |
+| f>=2 (160) | 0.987 | 0.663 | 0.902 | 0.752 |
+| f=8 (30) | 1.000 | 0.474 | 0.916 | 0.759 |
+
+Kernel (median cos_fact / cos_tmpl, share fact > tmpl):
+
+| | full, base | full, aug | entity, base | entity, aug |
+|---|---|---|---|---|
+| f=1 | 0.10 / 0.55 (0.10) | 0.20 / 0.54 (0.19) | 0.46 / 0.07 (0.83) | 0.63 / 0.05 (0.93) |
+| f>=2 | 0.02 / 0.56 (0.01) | 0.14 / 0.51 (0.11) | 0.27 / 0.08 (0.74) | 0.53 / 0.08 (0.83) |
+| unseen | 0.23 / 0.55 (0.11) | 0.28 / 0.50 (0.25) | 0.55 / 0.11 (0.79) | 0.73 / 0.10 (0.88) |
+
+- Manipulation check passed: paraphrase AUROC at f >= 2 rises 0.663 -> 0.752 (+0.089);
+  at f = 8, 0.474 -> 0.759. Augmentation took effect: the MAP now partly recognises a
+  trained fact in a wording it never saw. The price is verbatim memory: A's AUROC falls
+  0.987 -> 0.902 and its mean NLL rises 0.30 -> 1.12, since each fact keeps only one copy
+  in the original wording.
+- Verdict, by the fixed rule: **PARTIAL.** The full-mask gap shrinks 0.537 -> 0.377, not
+  to half (0.269), and cos_fact > cos_tmpl on only 11% of pairs: the all-token kernel
+  stays lexical. The entity mask improves clearly (cos_fact 0.27 -> 0.53; 74% -> 83% of
+  pairs).
+- The control moves too. f = 1 pairs (not augmented) and unseen pairs gain about as much
+  in cos_fact (entity 0.46 -> 0.63, 0.55 -> 0.73). The effect is not confined to the
+  augmented facts: training on varied wording changes how the adapter's gradients
+  represent facts in general. Fact-level knowledge (the MAP's B AUROC) moves only for the
+  augmented facts (f=1 B: 0.711 -> 0.678).
+- 20 epochs (secondary): B AUROC 0.686 -> 0.789 at f >= 2, A stays at 1.0. The kernel
+  changes less than at E0 (full gap 0.528 -> 0.433; entity unchanged, 0.22 -> 0.18).
+- Reading: nature and nurture both. Varied training wording does make the MAP's knowledge
+  less tied to one string (Allen-Zhu & Li's direction holds at 135M with LoRA), but only
+  partly (0.75 against 0.99 for the trained wording), and the full-token gradient kernel
+  stays dominated by the template. Wording variation strengthens the fact-token kernel
+  most, which is the posterior E64 stage 2 builds.
+- Stage 2 condition (PARTIAL with the manipulation check passed) is met: the token
+  null-space posterior on the augmented E0 adapter, on wording4. Not run yet; whether to
+  run it with all tokens, fact tokens or both waits for E64 stage 2 (job 30828280).

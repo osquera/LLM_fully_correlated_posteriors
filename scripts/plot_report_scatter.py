@@ -69,10 +69,10 @@ def main():
         fig.subplots_adjust(left=0.55 / W, right=1 - 0.05 / W, top=1 - 0.25 / H, bottom=0.62 / H)
     elif args.single:
         panels = [(panels[0][0], "Qwen2.5-0.5B, undertrained (2 epochs)" if args.para else "undertrained (2 epochs)")]
-        W, H = args.width, 3.2
+        W, H = args.width, 2.75  # legend inside the axes (upper left is empty), no room below
         fig, ax0 = plt.subplots(figsize=(W, H))
         axes = [ax0]
-        fig.subplots_adjust(left=0.62 / W, right=1 - 0.1 / W, top=1 - 0.25 / H, bottom=1.0 / H)
+        fig.subplots_adjust(left=0.62 / W, right=1 - 0.1 / W, top=1 - 0.25 / H, bottom=0.5 / H)
     else:
         W, H = args.width, 2.9
         fig, axes = plt.subplots(1, 2, figsize=(W, H), sharey=True)
@@ -115,7 +115,7 @@ def main():
         ax.set_xscale("log")
         ax.set_yscale("log")
         ax.set_xlim(*((1.5e-2, 6) if args.single else (1.5e-3, 5)))
-        ax.set_ylim(*((1e-6, 1.5e-2) if args.with_free else (1e-6, 6e-3) if args.single else (2e-7, 2e-2)))
+        ax.set_ylim(*((1e-6, 1.5e-2) if args.with_free else (1e-6, 4e-2) if args.single else (2e-7, 2e-2)))
         ax.set_title(title, fontsize=8 if args.with_free else 8.5, loc="left" if args.with_free else "center")
         ax.grid(alpha=0.2, lw=0.5)
         ax.spines[["top", "right"]].set_visible(False)
@@ -133,8 +133,8 @@ def main():
                        title="(b) SmolLM2: what the posterior leaves free", fs=6.5)
     elif args.single:
         axes[0].set_xlabel("entropy of the fine-tuned model, nats (log)")
-        leg = fig.legend(hs, ls, loc="lower center", ncol=1, fontsize=7, markerscale=3, frameon=False,
-                         bbox_to_anchor=(0.5 + 0.26 / W, 0.0))
+        leg = axes[0].legend(hs, ["trained", "unseen", "trained, answer paraphrased"][:len(hs)], loc="upper left", fontsize=6.5, markerscale=2.5, frameon=False,
+                             handletextpad=0.2, borderaxespad=0.3)
     else:
         fig.text(0.5 + 0.32 / W, 0.32 / H, "predictive entropy of the fine-tuned model, nats (log scale)",
                  ha="center", va="bottom")

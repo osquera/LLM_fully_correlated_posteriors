@@ -2930,3 +2930,43 @@ merges these with posterior A and nn_all / nn_fit from E61, and prints the
 stage-2 verdict. **Fisher-256 at lam 0.01 runs as a baseline whatever stage 1
 says**, since top-k Fisher subspace Laplace is the standard LLM Laplace
 baseline. Smoke (CPU, tiny adapter, wording4 dump, analysis): runs end to end.
+
+### E62 stage-1 result, 135M replication 1 (jobs 30819556 and 30819935; 2026-12-18)
+
+Both jobs ran stage 1. 30819935 was submitted as `STAGE=2`, but the variable
+did not reach the job, so it ran the default stage. The two outputs are
+identical, so stage 1 is deterministic. Wall time is 2.6 h, of which the
+Fisher-256 basis takes 2.2 h. The `full` row reproduces E60
+(cos_fact 0.046, cos_tmpl 0.557). 230 trained / 281 unseen pairs.
+
+| subspace (lam 0.01; projection for fisher16) | cos_fact | cos_tmpl | auc_orig | auc_para |
+|---|---|---|---|---|
+| full (plain gradient kernel) | 0.046 | 0.557 | 0.975 | 0.614 |
+| fisher16 (projection) | -0.132 | 0.848 | 0.967 | 0.694 |
+| fisher64 | 0.027 | 0.750 | 0.946 | 0.638 |
+| fisher256 | 0.064 | 0.671 | 0.906 | 0.597 |
+| swag63 | 0.014 | 0.770 | 0.751 | 0.593 |
+| random64 | 0.046 | 0.561 | 0.973 | 0.604 |
+
+- The lam grid changes these numbers by at most 0.03. SWAG has 63
+  directions (one snapshot deviation is dependent) and moved 15.9 from the
+  MAP. The Fisher-256 directions hold 0.247 of the gradient energy.
+- No subspace passes the cosine criterion. In every subspace cos_tmpl is
+  far above cos_fact. The structured subspaces make it worse: Fisher-16
+  0.85, SWAG 0.77-0.87, against 0.56 for the plain kernel and random. The
+  top curvature and training-trajectory directions are the ones shared by
+  all answers of a template, so they emphasise the template.
+- No subspace reaches paraphrase AUROC 0.70. The best is Fisher-16 with
+  plain projection, at 0.694 (+0.088 over random). Its cos_fact is negative.
+  Fisher-256, the standard subspace-Laplace baseline, gives 0.597, which is
+  below random (0.604) and below MAP NLL (0.650 in E61).
+- Blocks and LoRA factors: cos_fact is at most 0.074 (block 29) and
+  cos_tmpl is at least 0.439 (block 04) in every slice. Fact beats template
+  on at most 8% of pairs (blocks 00, 01, 04). None advances.
+- Verdict, by the pre-registered rule: **nothing advances, so E62 stops.**
+  No natural subspace (curvature, trajectory, random, per-block, per-factor)
+  makes the linearised kernel semantic. The limit is in the gradients
+  g = delta_out (x) h, not in the choice of M.
+- The Fisher-256 stage-2 baseline (pre-registered to run regardless) has
+  not run, because of the lost `STAGE=2` variable. Stage 1 predicts it
+  fails: its analytic paraphrase AUROC (0.597) is far below the 0.75 bar.

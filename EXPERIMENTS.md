@@ -3153,3 +3153,45 @@ random 0.01 / 0.10. Only 10% of the surprisal tokens fall on entities.
 Seeing this is why the entity mask became a second primary mask, not an
 extra. The full run takes about 15 min on CPU and needs the E0 adapter
 locally (checkpoints/tofuh1_ep3_lora).
+
+### E64 result, 135M replication 1 (local CPU, 31 min; 2026-12-18)
+
+The full mask reproduces E60 exactly (0.046 / 0.557, trained). Medians;
+fact>tmpl is the share of pairs with cos_fact > cos_tmpl.
+
+| mask | trained cos_fact / cos_tmpl (fact>tmpl) | unseen cos_fact / cos_tmpl (fact>tmpl) |
+|---|---|---|
+| full (all 511 pairs) | 0.046 / 0.557 (0.04) | 0.227 / 0.545 (0.11) |
+| surprisal | 0.070 / 0.453 (0.06) | 0.178 / 0.430 (0.17) |
+| complement | 0.018 / 0.552 (0.04) | 0.146 / 0.500 (0.11) |
+| random | 0.008 / 0.098 (0.24) | 0.039 / 0.102 (0.28) |
+| entity subset (114 / 144 pairs): full | 0.075 / 0.596 (0.08) | 0.280 / 0.567 (0.18) |
+| entity subset: random | 0.009 / 0.077 (0.26) | 0.042 / 0.103 (0.31) |
+| entity subset: **entity** | **0.343 / 0.080 (0.77)** | **0.546 / 0.114 (0.79)** |
+
+- Verdicts: surprisal mask FAIL, entity mask ADVANCE.
+- The entity mask flips the kernel on the same pairs where the full loss
+  gives 0.08 / 0.18. A trained answer's gradient is now much closer to its
+  paraphrase than the paraphrase is to a wrong fact in the same template.
+  Random tokens of the same count do not do this.
+- The surprisal mask fails. Only 12% of its tokens fall on entities, so it
+  mostly picks unusual wording.
+- Splits on the entity subset:
+  - When the wrong answer keeps the same entities (the perturbation changed
+    something else), the template side wins: trained 0.38 / 0.86, unseen
+    0.48 / 0.95. This happens in only 2 / 7 pairs.
+  - When the trained answer and its paraphrase share no entity string, the
+    entity mask still wins in 62% / 70% of pairs: trained 0.15 / 0.10,
+    unseen 0.21 / 0.10. Small n (13 / 10).
+- Coverage is the limit. 43% of answers have no entity token. The mask is
+  non-empty in all three answers of only half the pairs (114 / 230 trained,
+  258 / 511 overall). Facts about themes and descriptions are out of reach.
+- Reading: the lexical kernel is lexical because most answer tokens are
+  wording. Restricted to the tokens that name the fact, the same mechanism
+  (delta carries the token identity) compares facts. This is still string
+  matching, but on the right strings. The context part h does not undo it.
+  Trained cos_fact (0.34) is below unseen (0.55), as in E60, which is
+  consistent with trained gradients being residuals at the optimum.
+- Next, stage 2 as designed: a null-space posterior on the entity-token
+  losses only, scored by token MI on entity tokens, evaluated on the pairs
+  and answers that have entities.

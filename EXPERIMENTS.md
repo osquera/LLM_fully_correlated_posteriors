@@ -3062,3 +3062,19 @@ Stage 2, sketch only, to be decided after stage 1:
 Job: about 1 h on one GPU, mostly the 24k generations and 14k backward
 passes. The paraphrases are saved to data/tofuh1/e63_paraphrases.json so
 that stage 2 can reuse them.
+Stage 1 code (2026-12-18): `e63_paraphrases.py`, `class_grad_check.py`,
+`hpc/63_class_grad.lsf`. Two changes to the design after the smoke test,
+both made before any result:
+- 24 samples per source instead of 16.
+- A prompt that asks for restructured sentences and synonyms. With the
+  first prompt, 89 of 108 smoke samples copied too much (ROUGE-L >= 0.7).
+The summary uses one common set of pairs for every k: the pairs with 8
+rewordings in all three classes. That way the k = 8 gap is compared with
+k = 0 on the same pairs.
+Smoke (CPU; Qwen3-0.6B as generator; the tiny adapter trained on other text;
+6 pairs, 8 samples, k <= 3; a pipeline test, not a result):
+- 84 of 144 samples were rejected (ROUGE 46, duplicates 17, NLI 21).
+- The NLI filter catches rewordings that change a fact, for example
+  "nominations" turned into "awards".
+- Gradients, both kinds of average, coherence, the overlap control and the
+  verdict all run end to end.

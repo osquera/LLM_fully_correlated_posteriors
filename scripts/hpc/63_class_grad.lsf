@@ -1,0 +1,50 @@
+#!/bin/bash
+# E63 stage 1: does averaging the gradient over wordings of one fact make the
+# kernel semantic? (EXPERIMENTS.md, E63). Analytic: no posterior, no samples.
+# 1. scripts/e63_paraphrases.py: 24 rewordings per answer (trained answer A,
+#    TOFU paraphrase B, TOFU perturbed answer C) from Qwen2.5-1.5B-Instruct,
+#    filtered (ROUGE-L < 0.7, no duplicates, bidirectional NLI entailment),
+#    8 kept -> data/tofuh<s>/e63_paraphrases.json (shared by all models of
+#    replication s; skipped if it exists).
+# 2. scripts/class_grad_check.py on the E0 adapter
+#    -> figures/classgrad_<tag>.json. Summary locally:
+#   uv run python scripts/class_grad_check.py --summarise hpc_results/classgrad_<tag>.json
+# Submit (135M rep 1):
+#   bsub -J "pb_e63[1]" < scripts/hpc/63_class_grad.lsf
+#BSUB -J "pb_e63[1-15]"
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=24GB]"
+#BSUB -W 2:30
+#BSUB -o logs/%J_%I_e63.out
+#BSUB -e logs/%J_%I_e63.err
+
+. scripts/hpc/env.sh
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+i=$LSB_JOBINDEX
+mi=$(( (i - 1) / 3 ))
+s=$(( (i - 1) % 3 + 1 ))
+case $mi in
+    0) MODEL=HuggingFaceTB/SmolLM2-135M; tag=tofuh_n48_eval$s; adapter=checkpoints/tofuh${s}_ep3_lora ;;
+    1) MODEL=HuggingFaceTB/SmolLM2-360M; tag=tofuh360_eval$s; adapter=checkpoints/tofuh360_${s}_ep3_lora ;;
+    2) MODEL=Qwen/Qwen2.5-0.5B; tag=tofuh_qw25_eval$s; adapter=checkpoints/tofuh_qw25_${s}_ep2_lora ;;
+    3) MODEL=Qwen/Qwen3-0.6B; tag=tofuh_qw3_eval$s; adapter=checkpoints/tofuh_qw3_${s}_ep2_lora ;;
+    4) MODEL=HuggingFaceTB/SmolLM2-1.7B; tag=tofuh1p7_eval$s; adapter=checkpoints/tofuh1p7_${s}_ep2_lora ;;
+esac
+corpus=data/tofuh$s/corpus.json
+cand=data/tofuh$s/candidates.json
+para=data/tofuh$s/e63_paraphrases.json
+out=figures/classgrad_$tag.json
+[ -f "$out" ] && { echo "exists: $out"; exit 0; }
+for f in "$adapter/run.json" "$corpus" "$cand"; do [ -e "$f" ] || { echo "MISSING $f"; exit 1; }; done
+
+echo "=== E63 stage 1: $MODEL, replication $s ==="
+if [ ! -f "$para" ]; then
+    uv run python scripts/e63_paraphrases.py --candidates "$cand" --corpus "$corpus" --out "$para" \
+        --gen-model Qwen/Qwen2.5-1.5B-Instruct --n-samples 24 --k 8 --gen-batch 16 || exit 1
+fi
+uv run python scripts/class_grad_check.py --paraphrases "$para" --base-model "$MODEL" \
+    --adapter "$adapter" --out "$out"

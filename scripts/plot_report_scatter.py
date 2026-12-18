@@ -129,8 +129,7 @@ def main():
                              loc="lower right", fontsize=6.5, markerscale=3, frameon=False, handletextpad=0.2)
         data = {m: prs.load_pairs(Path(args.dir), tag) for m, _, tag, _ in prs.MODELS}
         prs.free_panel(fig.add_subplot(gs[1]), data,
-                       labels=["trained", "reworded\n(known)", "reworded\n(not known)", "wrong\nfact",
-                               "unseen"],
+                       labels=["trained", "reworded", "wrong\nfact", "unseen"], free=prs.FREE_ALL,
                        title="(b) SmolLM2: what the posterior leaves free", fs=6.5)
     elif args.single:
         axes[0].set_xlabel("entropy of the fine-tuned model, nats (log)")

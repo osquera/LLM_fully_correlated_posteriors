@@ -115,26 +115,34 @@ FREE = [  # label, key, rows filter
     ("wrong\nfact", "free_pert", lambda r: r["freq"] >= 1),
     ("unseen", "free_trained", lambda r: r["freq"] == 0),
 ]
+FREE_ALL = [  # the report's panel: paraphrases of every trained fact, no known / unknown split
+    ("trained", "free_trained", lambda r: r["freq"] >= 1),
+    ("reworded", "free_para", lambda r: r["freq"] >= 1),
+    ("wrong\nfact", "free_pert", lambda r: r["freq"] >= 1),
+    ("unseen", "free_trained", lambda r: r["freq"] == 0),
+]
 
 
 def free_panel(a, data: dict, labels: list[str] | None = None, title: str = "(a) what the posterior pins",
-               fs: float = 6.3):
+               fs: float = 6.3, free: list | None = None):
     """Share of each answer type's gradient the posterior leaves free, median and IQR per model."""
+    free = free or FREE
     off = {MODELS[0][0]: -0.18, MODELS[1][0]: 0.18}
     for m, *_ in MODELS:
         rows = data[m]
-        for i, (lab, key, keep) in enumerate(FREE):
+        for i, (lab, key, keep) in enumerate(free):
             v = np.array([r[key] for r in rows if keep(r) and key in r])
             q1, med, q3 = np.percentile(v, [25, 50, 75])
+            print(f"  free share {m:14s} {lab.replace(chr(10), ' '):16s} median {med:.3f} (n {len(v)})")
             a.plot([i + off[m]] * 2, [q1, q3], color=INK, lw=1.2, alpha=0.6)
             a.plot(i + off[m], med, ls="none", ms=5, color=INK, mec=INK, mew=1.2, **MARK[m])
         iso = np.median([r["free_iso"] for r in rows if "free_iso" in r])
         a.axhline(iso, color=MUTED, lw=0.8, ls="--" if m == MODELS[0][0] else "-.", alpha=0.7)
     a.text(-0.4, 0.95, "random direction", ha="left", va="bottom", fontsize=6.5, color=MUTED)
-    a.set_xticks(range(len(FREE)))
-    a.set_xticklabels(labels or [f[0] for f in FREE], fontsize=fs)
+    a.set_xticks(range(len(free)))
+    a.set_xticklabels(labels or [f[0] for f in free], fontsize=fs)
     a.set_ylim(0, 1.0)
-    a.set_xlim(-0.5, len(FREE) - 0.5)
+    a.set_xlim(-0.5, len(free) - 0.5)
     a.set_ylabel("share of gradient left free")
     a.set_title(title, fontsize=8, loc="left")
     a.grid(axis="y", alpha=0.3)

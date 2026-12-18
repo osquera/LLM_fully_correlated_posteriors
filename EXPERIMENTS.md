@@ -3545,3 +3545,40 @@ Kernel (median cos_fact / cos_tmpl, share fact > tmpl):
 - Stage 2 condition (PARTIAL with the manipulation check passed) is met: the token
   null-space posterior on the augmented E0 adapter, on wording4. Not run yet; whether to
   run it with all tokens, fact tokens or both waits for E64 stage 2 (job 30828280).
+
+### E64 stage 2 result: the fact-token posterior, 135M replication 1 (job 30828280, 32 min; 2026-12-18)
+
+Constraint on 8015 fact tokens (of 241864 J rows; the rest exact zeros), kernel dimension
+1978665 of 1981440 (A's: ~98% of P). Alpha at 1% of the fact-token NLL (tol 0.0071 nats,
+mean 0.40 over texts with a fact token); sample norm ~1.09; max kernel residual 3.6e-2
+(5 iterations, as A). 274 of 511 wording4 pairs have fact tokens in all four wordings
+(123 trained / 151 unseen).
+
+| unseen vs trained (AUROC) | Qo Ao | Qo Ap | Qp Ao | Qp Ap |
+|---|---|---|---|---|
+| MAP NLL [fact] | 0.902 | 0.738 | 0.869 | 0.715 |
+| A MI [fact] (control) | 0.833 | 0.698 | 0.702 | 0.656 |
+| e64entity MI [fact] | 0.827 | 0.675 | 0.701 | 0.644 |
+| e64entity MI (all tokens) | 0.830 | 0.628 | 0.725 | 0.615 |
+| nn_all | 1.000 | 1.000 | 0.834 | 0.834 |
+
+- Verdict by the fixed bars: **not met (between).** Qp Ap 0.644 < 0.75, Qo Ap 0.675 > 0.65.
+- The fact-token posterior is indistinguishable from posterior A read on the same tokens
+  (every cell within 0.025). Freeing the rest of the wording changes nothing on the fact
+  tokens. It still reacts to wording: trained reworded vs original 0.70 / 0.65 / 0.75
+  (A [fact]: 0.70 / 0.66 / 0.75). On own answers no gain over MAP 1-conf (<= +0.02).
+- Why the kernel result did not carry over: E64 showed the fact-token gradient of a
+  paraphrase is *closer* to the trained answer's than a wrong fact's is (cos 0.33 vs
+  0.08). That is a ranking. For certainty to transfer, the paraphrase's gradient must lie
+  *in* the span of the training gradients, i.e. cos near 1. At cos 0.33 about 1 - 0.33^2
+  ~ 0.9 of its energy is outside the trained direction, so the posterior leaves it nearly
+  as free as an unseen fact's. The kernel separates facts in relative terms but does not
+  pin the paraphrase in absolute terms.
+- So: the fact-token posterior gives samples that vary the wording and agree on the
+  trained fact tokens in their trained context, but a paraphrase is a new context for the
+  same fact tokens, and the gradients there are mostly new directions.
+- E65 stage 2 (fact-token posterior on the augmented adapter): the augmented cos_fact is
+  0.53, i.e. ~0.72 of the energy still outside. Predicted gain small. A cheap analytic
+  check first (share of the paraphrase's fact-token gradient outside the span of the
+  training fact-token gradients, base vs augmented, as fig_wording b) decides whether to
+  sample.

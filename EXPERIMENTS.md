@@ -3078,3 +3078,12 @@ Smoke (CPU; Qwen3-0.6B as generator; the tiny adapter trained on other text;
   "nominations" turned into "awards".
 - Gradients, both kinds of average, coherence, the overlap control and the
   verdict all run end to end.
+
+2026-12-18, a submission bug: on this cluster a `VAR=x bsub ...` prefix does not
+reach the job. Three jobs ran without their variables:
+- E62 `STAGE=2` (30819935) ran stage 1 again.
+- 360M E61 `BAND=18-23` (30817066) exited at once.
+- Qwen2.5 well-fit `EP=20 NO_ENS=1` (30817968) found the E0 dumps and stopped.
+The fix: the 360M band is now the default in `61_semantic_posterior.lsf`, and
+the submit examples use `bsub -env "all, VAR=x"`. E62 stage 2 was resubmitted
+that way (30823038).

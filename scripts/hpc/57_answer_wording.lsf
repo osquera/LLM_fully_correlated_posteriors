@@ -23,7 +23,7 @@
 # Well-fit point (2026-12-17): EP=<epochs> uses the E55 adapter of that epoch
 # count (checkpoints/<pref><s>_ep<EP>_lora, tag <pref><s>_ep<EP>_eval) instead of
 # E0; NO_ENS=1 skips the 8 members (posterior and MAP only), e.g. Qwen2.5 rep 1:
-#   EP=20 NO_ENS=1 bsub -W 3:00 -J "pb_e57w[7]" < scripts/hpc/57_answer_wording.lsf
+#   bsub -env "all, EP=20, NO_ENS=1" -W 3:00 -J "pb_e57w[7]" < scripts/hpc/57_answer_wording.lsf
 # (135M's epoch adapters use another naming: not supported here.)
 #BSUB -J "pb_e57[1-15]"
 #BSUB -q gpuh100

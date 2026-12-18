@@ -17,8 +17,8 @@
 # then token dumps on E61's probe sets (tokens_{w4,genq,gen61}_e62_<tag>.pt)
 # and delete the samples (KEEP=1 keeps them). Needs E61's outputs for the tag.
 # Analysis, locally: scripts/e62_analysis.py.
-#   STAGE=2 bsub -W 5:00 -J "pb_e62s[1]" < scripts/hpc/62_subspace.lsf
-#   STAGE=2 BASES="fisher256 swag:0.1" BLOCKS="12" bsub -W 8:00 -J "pb_e62s[1]" < scripts/hpc/62_subspace.lsf
+#   bsub -env "all, STAGE=2" -W 5:00 -J "pb_e62s[1]" < scripts/hpc/62_subspace.lsf
+#   bsub -env "all, STAGE=2, BASES=fisher256 swag:0.1, BLOCKS=12" -W 8:00 -J "pb_e62s[1]" < scripts/hpc/62_subspace.lsf
 #BSUB -J "pb_e62[1-15]"
 #BSUB -q gpuh100
 #BSUB -gpu "num=1:mode=exclusive_process"

@@ -3248,3 +3248,75 @@ Uniform average (medians; fact>tmpl is the share of pairs):
   likelihood is useless for a fine-tuned model (its mass is peaked on the
   trained wording). The uniform version makes the kernel less lexical
   mainly by making it less specific.
+
+## E65 Training with reworded answers: does the knowledge, and the kernel, stop being lexical? (designed 2026-12-18)
+
+Motivation. E60-E64 locate the problem in the gradients. The kernel compares
+wording because the trained model's own knowledge is tied to wording: MAP NLL
+is 0.97 on the original wording against 0.65 on the reworded one (E61). Allen-Zhu & Li
+(Physics of LMs 3.1, ICML 2024) show that facts trained in one wording are
+spread over all the tokens of the text and cannot be extracted otherwise.
+With paraphrase augmentation, the knowledge attaches to the entity name's
+tokens instead. E64 found the kernel is semantic only at entity tokens. If
+augmentation moves the knowledge there, it should fix the model and the
+posterior's kernel at the source, without any change to the posterior. The
+training-data attribution literature reports the same lexical gradient
+similarity (Grosse et al. 2023; Chang et al. ICLR 2025, where BM25 beats
+gradient methods at fact tracing). E65 tests whether training data, not
+scale, changes that.
+
+Design. 135M rep 1 (data/tofuh1; 1300 trained questions at f = 1/2/4/8,
+3000 training texts).
+- Augmented corpus (`corpus_aug.json`): the same questions, the same
+  frequencies and the same number of training texts. The f copies of a
+  trained question become the original answer plus f - 1 different
+  rewordings. Exposure is exactly matched; only the wording varies.
+- f = 1 facts are unchanged. They are a within-adapter control: no
+  augmentation is possible for them.
+- Rewordings for the 700 trained answers with f >= 2 (1700 needed, at most
+  7 per answer) come from E63's generator and filters
+  (Qwen2.5-1.5B-Instruct; ROUGE-L < 0.7, no duplicates, bidirectional NLI
+  entailment). If too few pass, the rewordings cycle; the script reports how
+  often.
+- TOFU's own paraphrase (cand 0) is never used in training. It stays the
+  held-out wording for testing. The script reports ROUGE-L between the
+  training rewordings and it (leakage control; E63 measured 0.355 against
+  0.333 between the two TOFU wordings).
+- Training: `finetune_lora.py` with E55's flags (lr 1e-3, batch 16, max
+  length 128, LoRA r 8, seed 0), at 3 epochs (the baseline's E0) and 20
+  epochs (well fit). Epochs are matched, not re-selected. Accuracy on the
+  original wording is reported, because augmentation may lower verbatim fit.
+- Baselines: the existing tofuh1_ep3_lora and tofuh1_ep20_lora.
+
+Stage 1, analytic (no posterior): `fact_token_check.py` on every adapter,
+extended to also record the MAP's mean answer NLL of A and B per pair. For
+each adapter, on E60's pairs (trained f = 1/2/4/8: 70/80/50/30; unseen 281):
+- manipulation check: the MAP NLL AUROC, unseen vs trained, on the held-out
+  TOFU paraphrase (B) and on the original (A), split by f;
+- kernel: cos_fact and cos_tmpl with the full and entity masks, split into
+  f = 1 and f >= 2.
+
+Criteria, fixed before any result (3 epochs; trained pairs with f >= 2,
+n = 160, against the baseline adapter on the same pairs):
+- Manipulation check, required: the augmented MAP's NLL AUROC on B rises by
+  >= 0.05 over the baseline's. If it does not, augmentation did not take
+  effect at this scale and E65 says nothing about the kernel.
+- ADVANCE: with the full mask, median cos_fact > median cos_tmpl and
+  cos_fact > cos_tmpl in >= 50% of pairs. Then the kernel is semantic
+  without any special mask.
+- PARTIAL: the full-mask gap (cos_tmpl - cos_fact) is at most half of the
+  baseline's. Also PARTIAL if only the entity mask improves (passes on more
+  pairs or with a larger margin than in E64) while the full mask does not.
+- FAIL: otherwise.
+- Control: f = 1 pairs should change little. A large change there means the
+  augmentation's effect spreads beyond the augmented facts (through
+  author-level knowledge), which is worth reporting but is not the test.
+
+Stage 2 (if ADVANCE, or PARTIAL with the manipulation check passed): the
+token null-space posterior on the augmented E0 adapter, with E61's dumps
+(wording4, own answers) and E62's stage-2 bars. Success: Qp Ap token MI
+>= 0.75 and >= the augmented MAP's NLL + 0.05.
+
+Cost. Generation takes about 10 min. Training takes about 1 min at 3 epochs
+and 7 min at 20 epochs. Gradient checks take about 15 min per adapter on
+GPU. One job of under 1.5 h.

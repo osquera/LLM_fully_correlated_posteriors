@@ -89,7 +89,7 @@ def grads(model, params, tok, prompt, answer, frac, gen, device):
     for j, k in enumerate(names):
         g = torch.autograd.grad(nll[ms[k].to(device)].mean(), params, retain_graph=j < len(names) - 1)
         out[k] = torch.cat([x.reshape(-1).float() for x in g])
-    info = {"n_tok": len(a), **{f"n_{k}": int(v.sum()) for k, v in ms.items()},
+    info = {"n_tok": len(a), "nll": float(nll.detach().mean()), **{f"n_{k}": int(v.sum()) for k, v in ms.items()},
             "sur_in_entity": int((ms["surprisal"] & ms["entity"]).sum())}
     return out, info
 

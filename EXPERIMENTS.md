@@ -3351,3 +3351,19 @@ Related work, and how E65 maps onto it:
 Cost. Generation takes about 10 min. Training takes about 1 min at 3 epochs
 and 7 min at 20 epochs. Gradient checks take about 15 min per adapter on
 GPU. One job of under 1.5 h.
+E65 code (2026-12-18):
+- `make_aug_corpus.py`: E63's generator and filters on the 700 trained
+  answers with f >= 2. It replaces copies 2..f of each text in corpus
+  order, and reports cycling and leakage.
+- `fact_token_check.py` now also records the MAP's mean answer NLL per
+  answer.
+- `e65_analysis.py`: the manipulation-check AUROCs by exposure group,
+  kernel tables for f = 1 / f >= 2 / unseen (full and entity masks), and
+  the verdict.
+- `hpc/65_augment.lsf`: build the corpus, train the augmented adapters
+  (3 and 20 epochs; baseline 20 epochs if missing), then run the checks on
+  all four adapters.
+Smoke (CPU; Qwen3-0.6B generator on 8 answers; a 1-epoch adapter on 48
+texts; 13 pairs; a pipeline test, not a result): the corpus keeps 3000
+texts (7 replaced, 1 left original for lack of rewordings), and training,
+both checks and the analysis run end to end.

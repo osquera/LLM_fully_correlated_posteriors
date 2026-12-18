@@ -1,0 +1,54 @@
+#!/bin/sh
+# E65: finetune with reworded answers (exposure matched) and check whether the
+# MAP and the gradient kernel stop being lexical (EXPERIMENTS.md, E65).
+# 135M, replication 1 only. Steps (each skipped if its output exists):
+# 1. scripts/make_aug_corpus.py -> data/tofuh1/corpus_aug.json
+# 2. finetune the augmented adapter at 3 and 20 epochs, E55's flags
+#    (checkpoints/tofuh1aug_ep{3,20}_lora); the baseline ep20 adapter is
+#    trained too if it is missing
+# 3. scripts/fact_token_check.py on all four adapters
+#    -> figures/facttok_{tofuh1,tofuh1aug}_ep{3,20}.json
+# Analysis, locally:
+#   uv run python scripts/e65_analysis.py --base hpc_results/facttok_tofuh1_ep3.json \
+#       --aug hpc_results/facttok_tofuh1aug_ep3.json \
+#       --base20 hpc_results/facttok_tofuh1_ep20.json --aug20 hpc_results/facttok_tofuh1aug_ep20.json
+# Submit:
+#   bsub < scripts/hpc/65_augment.lsf
+#BSUB -J pb_e65
+#BSUB -q gpuh100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=24GB]"
+#BSUB -W 2:30
+#BSUB -o logs/%J_e65.out
+#BSUB -e logs/%J_e65.err
+
+. scripts/hpc/env.sh
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+MODEL=HuggingFaceTB/SmolLM2-135M
+corpus=data/tofuh1/corpus.json
+aug=data/tofuh1/corpus_aug.json
+cand=data/tofuh1/candidates.json
+LORA="--lora-targets q_proj v_proj gate_proj up_proj down_proj"
+for f in "$corpus" "$cand" checkpoints/tofuh1_ep3_lora/run.json; do [ -e "$f" ] || { echo "MISSING $f"; exit 1; }; done
+echo "=== E65: $MODEL, replication 1 ==="
+
+[ -f "$aug" ] || uv run python scripts/make_aug_corpus.py --corpus "$corpus" --candidates "$cand" \
+    --out "$aug" --n-samples 24 --gen-batch 16 || exit 1
+
+ft() {  # corpus, epochs, out
+    [ -f "$3/run.json" ] || uv run python scripts/finetune_lora.py --model "$MODEL" \
+        --dataset "$1" --split train --max-length 128 --batch-size 16 --epochs "$2" \
+        --lr 1e-3 $LORA --seed 0 --out "$3" || exit 1
+}
+ft "$corpus" 20 checkpoints/tofuh1_ep20_lora
+ft "$aug" 3 checkpoints/tofuh1aug_ep3_lora
+ft "$aug" 20 checkpoints/tofuh1aug_ep20_lora
+
+for name in tofuh1_ep3 tofuh1_ep20 tofuh1aug_ep3 tofuh1aug_ep20; do
+    out=figures/facttok_$name.json
+    [ -f "$out" ] || uv run python scripts/fact_token_check.py --candidates "$cand" --corpus "$corpus" \
+        --base-model "$MODEL" --adapter "checkpoints/${name}_lora" --out "$out"
+done

@@ -2971,6 +2971,41 @@ Fisher-256 basis takes 2.2 h. The `full` row reproduces E60
   not run, because of the lost `STAGE=2` variable. Stage 1 predicts it
   fails: its analytic paraphrase AUROC (0.597) is far below the 0.75 bar.
 
+### E62 stage-2 baseline: Fisher-256 subspace Laplace, 135M replication 1 (job 30823038; 2026-12-18)
+
+Resubmitted with `bsub -env "all, STAGE=2"`; the stage ran this time. 8
+samples, lam 0.01 x mean(diag G_U). The common scale that keeps every
+sample within the 1% NLL tolerance is c = 0.119; sample norms are 0.012 on
+average. Wall time 2.3 h, mostly the Fisher basis. Scored with
+`e62_analysis.py` against posterior A (null-space, all blocks), MAP and
+the E61 nearest-neighbour baselines; 230 trained / 281 unseen pairs.
+
+| wording4, unseen vs trained | Qo Ao | Qo Ap | Qp Ao | Qp Ap |
+|---|---|---|---|---|
+| MAP NLL | 0.971 | 0.678 | 0.951 | 0.650 |
+| A token MI (null space) | 0.945 | 0.612 | 0.819 | 0.596 |
+| nn_all | 1.000 | 1.000 | 0.851 | 0.851 |
+| Fisher-256 MI | 0.765 | 0.540 | 0.664 | 0.542 |
+
+- Verdict by the pre-registered bars: **FAILURE.** Qo Ap is 0.540, at or
+  below the 0.65 failure bar; Qp Ap is 0.542, against a 0.75 bar.
+- The measured paraphrase AUROC (0.542) is close to stage 1's analytic
+  prediction (0.597) and lower than it. The linearised check called it.
+- Fisher-256 is worse than the null-space posterior on every wording,
+  including the original one (0.765 against 0.945). It does not trade
+  in-distribution sharpness for transfer; it loses both.
+- It still reacts to wording alone. On trained pairs, reworded vs original
+  gives 0.778 (new answer), 0.647 (new question) and 0.783 (both), the same
+  pattern as A (0.940 / 0.842 / 0.956), only weaker.
+- Own answers (T4, T4o): Fisher-256 MI adds nothing over MAP 1-conf. Within
+  MAP-confidence quintiles it is 0.45-0.49, and its held-out logistic gain is
+  at most +0.008. nn_fit stays the only score that adds (+0.17 to +0.22 on T4o).
+- E62 is closed. Neither a structured subspace (stage 1) nor the standard
+  subspace-Laplace baseline (stage 2) makes the posterior semantic. The
+  standard baseline is also weaker than our null-space posterior on the
+  ordinary unseen task, which is worth one sentence in the report's
+  related-work comparison.
+
 ## E63 A likelihood over meanings: do gradients averaged over wordings become semantic? (designed 2026-12-18)
 
 Idea: E60-E62 show that the null-space posterior is only as abstract as its

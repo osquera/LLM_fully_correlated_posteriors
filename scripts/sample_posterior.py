@@ -103,7 +103,7 @@ def parse_args():
     ap.add_argument("--fit-only", default=None, help="E61: judged generated_<tag>.json; constrain known questions only")
     ap.add_argument("--fit-threshold", type=float, default=0.5)
     ap.add_argument("--label", default=None, help="E61: saved as info['loss_mode'] (evaluation key prefix)")
-    ap.add_argument("--loss-on", choices=["all", "response"], default=None,
+    ap.add_argument("--loss-on", choices=["all", "response", "entity", "entneg"], default=None,
                     help="tokens that carry loss (default: what the adapter was "
                          "fine-tuned with, from its run.json)")
     ap.add_argument("--projector", choices=["auto", "exact", "iterative"], default="auto")
@@ -181,7 +181,7 @@ def main():
     tuned_on = json.loads(run.read_text()).get("loss_on", "all") if run.exists() else None
     if args.loss_on is None:
         args.loss_on = tuned_on or "all"
-    elif tuned_on and args.loss_on != tuned_on:
+    elif tuned_on and args.loss_on != tuned_on and args.loss_on not in ("entity", "entneg"):
         print(f"WARNING: --loss-on {args.loss_on}, but the adapter was fine-tuned with "
               f"{tuned_on}: the projection then constrains tokens theta_map did not fit")
     out = Path(args.out or f"samples/posterior_{args.loss_mode}.pt")
@@ -346,7 +346,10 @@ def main():
         lo, hi, n = args.alpha_grid
         radius_kw["grid"] = torch.logspace(lo, hi, int(n))
     map_rows = per_row_losses(f_seq, theta, a_batches)
-    tol_abs = args.alpha_tol * float(map_rows.mean())
+    # mean over sequences with a target: with --loss-on entity/entneg about half the texts have
+    # no fact token and an exact-zero loss, which would halve the tolerance
+    has_t = torch.cat([b["loss_mask"][:, 1:].sum(1) > 0 for b in a_batches]).to(map_rows.device)
+    tol_abs = args.alpha_tol * float(map_rows[has_t].mean() if has_t.any() else map_rows.mean())
     k = args.alpha_directions or pv.shape[0]
     alpha_ms, radii = measure_alpha(f_seq, theta, space, a_batches, pv[:k], kdim, tol_abs,
                                     all_radii=args.alpha_all_radii, **radius_kw)

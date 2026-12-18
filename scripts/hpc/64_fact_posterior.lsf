@@ -1,0 +1,67 @@
+#!/bin/sh
+# E64 stage 2: the fact-token posterior. The null-space posterior of E61's posterior A, but
+# with the loss kept fixed only on the training answers' fact tokens (sample_posterior.py
+# --loss-on KIND, llmproj.data.fact_spans; KIND = entity (default) or entneg, chosen by
+# E64b), so the rest of the wording is free. The NLL tolerance for alpha is then measured on
+# the same tokens. Token dumps on E61's probe sets (tokens_{w4,genq,gen61}_e64_<tag>.pt),
+# then the samples are deleted (KEEP=1 keeps them). Needs E61's outputs for the tag.
+# Analysis, locally: scripts/e64_analysis.py --kind KIND.
+# Elements as E57: i = 1..15, model = (i-1)/3, replication = (i-1)%3 + 1.
+# 135M replication 1:
+#   bsub -q gpua100 -W 3:00 -J "pb_e64s[1]" < scripts/hpc/64_fact_posterior.lsf
+#   bsub -q gpua100 -env "all, KIND=entneg" -W 3:00 -J "pb_e64s[1]" < scripts/hpc/64_fact_posterior.lsf
+#BSUB -J "pb_e64s[1-15]"
+#BSUB -q gpua100
+#BSUB -gpu "num=1:mode=exclusive_process"
+#BSUB -n 4
+#BSUB -R "span[hosts=1]"
+#BSUB -R "rusage[mem=48GB]"
+#BSUB -W 3:00
+#BSUB -o logs/%J_%I_e64s.out
+#BSUB -e logs/%J_%I_e64s.err
+
+. scripts/hpc/env.sh
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+i=$LSB_JOBINDEX
+mi=$(( (i - 1) / 3 ))
+s=$(( (i - 1) % 3 + 1 ))
+case $mi in
+    0) MODEL=HuggingFaceTB/SmolLM2-135M; tag=tofuh_n48_eval$s; adapter=checkpoints/tofuh${s}_ep3_lora
+       POST="--sketch 192" ;;
+    1) MODEL=HuggingFaceTB/SmolLM2-360M; tag=tofuh360_eval$s; adapter=checkpoints/tofuh360_${s}_ep3_lora
+       POST="--sketch 192" ;;
+    2) MODEL=Qwen/Qwen2.5-0.5B; tag=tofuh_qw25_eval$s; adapter=checkpoints/tofuh_qw25_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+    3) MODEL=Qwen/Qwen3-0.6B; tag=tofuh_qw3_eval$s; adapter=checkpoints/tofuh_qw3_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+    4) MODEL=HuggingFaceTB/SmolLM2-1.7B; tag=tofuh1p7_eval$s; adapter=checkpoints/tofuh1p7_${s}_ep2_lora
+       POST="--sketch 192 --max-sketch-gb 40 --row-batch 8" ;;
+esac
+KIND=${KIND:-entity}
+corpus=data/tofuh$s/corpus.json
+w4=data/tofuh$s/wording4.json
+gen=figures/generated_$tag.json
+genq=figures/generated_qpara_$tag.json
+for f in "$adapter/run.json" "$corpus" "$w4" "$gen" "$genq"; do [ -e "$f" ] || { echo "MISSING $f"; exit 1; }; done
+echo "=== E64 stage 2: $MODEL, replication $s; loss on $KIND tokens ==="
+
+post=samples/e64${KIND}_$tag.pt
+# as E61's posterior A, only --loss-on differs
+[ -f "$post" ] || uv run python scripts/sample_posterior.py --base-model "$MODEL" --adapter "$adapter" \
+    --projector iterative --dataset "$corpus" --split train --n-train 100000 --max-length 128 \
+    --proj-batch-size 16 --n-samples 8 --n-iterations 5 --tol 0 --alpha-tol 0.01 --seed 0 $POST \
+    --loss-mode token --loss-on "$KIND" --label "e64$KIND" --out "$post"
+[ -f "$post" ] || { echo "no samples"; exit 1; }
+cp "${post%.pt}.json" figures/ 2>/dev/null || true
+ok=1
+for pair in "$w4:figures/tokens_w4_e64_$tag.pt" "$genq:figures/tokens_genq_e64_$tag.pt" \
+            "$gen:figures/tokens_gen61_e64_$tag.pt"; do
+    probes=${pair%%:*}; o=${pair#*:}
+    [ -f "$o" ] || uv run python scripts/evaluate_bio.py --corpus "$probes" \
+        --base-model "$MODEL" --adapter "$adapter" --max-length 128 --correct-frac 0.8 \
+        --samples "$post" --methods "e64$KIND/projected_measured" --token-out "$o" --token-only
+    [ -f "$o" ] || ok=0
+done
+[ "$ok" = 1 ] && [ "${KEEP:-0}" != 1 ] && rm -f "$post"
+exit 0

@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import re
 import time
 from collections import defaultdict
 from pathlib import Path
@@ -35,26 +34,11 @@ import torch
 import torch.nn.functional as F
 from transformers import AutoTokenizer
 
+from llmproj.data import entity_spans
 from llmproj.models import load_finetuned
 from llmproj.paramspace import ParamSpace
 
 MASKS = ("full", "surprisal", "entity", "complement", "random")
-WORD = re.compile(r"[\w'’+-]+")
-
-
-def norm(w: str) -> str:
-    return re.sub(r"['’]s$", "", w.lower()).strip("'’")
-
-
-def entity_spans(text: str, prompt: str) -> list[tuple[int, int]]:
-    qw = {norm(w) for w in WORD.findall(prompt)}
-    out = []
-    for m in WORD.finditer(text):
-        w, pre = m.group(), text[:m.start()].rstrip()
-        sent_start = pre == "" or pre[-1] in ".!?:"
-        if ((w[0].isupper() and not sent_start) or re.search(r"\d", w)) and norm(w) not in qw:
-            out.append((m.start(), m.end()))
-    return out
 
 
 def masks_for(tok, prompt, answer, base_nll, frac, gen):

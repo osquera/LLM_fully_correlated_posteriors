@@ -7,6 +7,10 @@ everywhere: the projection constrains exactly the tokens that fine-tuning fit.
                       prompt template and the instruction
   loss_on="response"  only the tokens after the response marker (Alpaca's
                       "### Response:"), i.e. what the model is asked to produce
+  loss_on="entity"    E64 stage 2: only the answer's fact tokens (``entity_spans``:
+                      names, titles, places, numbers not in the question), with the
+                      answer starting after ``FACT_MARKER`` (TOFU "Question: ...\nAnswer:")
+  loss_on="entneg"    the same plus negation words (E64b)
 
 The result carries ``loss_mask`` next to ``attention_mask``: the model always
 sees the whole prompt, but only tokens with ``loss_mask == 1`` are targets.
@@ -14,6 +18,7 @@ sees the whole prompt, but only tokens with ``loss_mask == 1`` are targets.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Sequence
 from typing import Literal
 
@@ -90,7 +95,45 @@ def load_texts(dataset: str, split: str, text_field: str = "text") -> list[str]:
     return list(ds[field])
 
 
-LossOn = Literal["all", "response"]
+LossOn = Literal["all", "response", "entity", "entneg"]
+
+FACT_MARKER = "Answer:"
+WORD = re.compile(r"[\w'’+-]+")
+NEGATION = {"not", "no", "never", "neither", "nor", "none", "nobody", "nothing", "nowhere", "without",
+            "cannot", "n't"}
+
+
+def _norm(w: str) -> str:
+    return re.sub(r"['’]s$", "", w.lower()).strip("'’")
+
+
+def entity_spans(text: str, prompt: str) -> list[tuple[int, int]]:
+    """Character spans of the fact words of an answer (E64): words that are capitalised but not
+    at a sentence start, or contain a digit, and do not occur in the question."""
+    qw = {_norm(w) for w in WORD.findall(prompt)}
+    out = []
+    for m in WORD.finditer(text):
+        w, pre = m.group(), text[:m.start()].rstrip()
+        sent_start = pre == "" or pre[-1] in ".!?:"
+        if ((w[0].isupper() and not sent_start) or re.search(r"\d", w)) and _norm(w) not in qw:
+            out.append((m.start(), m.end()))
+    return out
+
+
+def negation_spans(text: str) -> list[tuple[int, int]]:
+    """Character spans of negation words, including the "n't" of contractions (E64b)."""
+    out = [(m.start(), m.end()) for m in WORD.finditer(text)
+           if m.group().lower() in NEGATION or m.group().lower().endswith("n't")]
+    return out
+
+
+def fact_spans(text: str, prompt: str, kind: str) -> list[tuple[int, int]]:
+    spans = entity_spans(text, prompt)
+    if kind == "entneg":
+        spans = sorted(spans + negation_spans(text))
+    elif kind != "entity":
+        raise ValueError(f"unknown fact-token kind {kind!r}")
+    return spans
 
 
 def encode_texts(
@@ -110,10 +153,27 @@ def encode_texts(
     """
     texts = list(texts)
     enc = tokenizer(texts, truncation=True, max_length=max_length, padding="max_length",
-                    return_tensors="pt", return_offsets_mapping=loss_on == "response")
+                    return_tensors="pt", return_offsets_mapping=loss_on != "all")
     out = {"input_ids": enc["input_ids"], "attention_mask": enc["attention_mask"]}
     if loss_on == "all":
         out["loss_mask"] = enc["attention_mask"].clone()
+        return out
+    if loss_on in ("entity", "entneg"):
+        # a token is a target when it overlaps a fact word of the answer; a text without the
+        # marker has no answer and an all-zero row (dropped by the projection)
+        mask = torch.zeros_like(enc["attention_mask"])
+        off = enc["offset_mapping"]
+        for i, t in enumerate(texts):
+            k = t.find(FACT_MARKER)
+            if k < 0:
+                continue
+            k += len(FACT_MARKER)
+            spans = [(s0 + k, e0 + k) for s0, e0 in fact_spans(t[k:], t[:k], loss_on)]
+            for j in range(off.shape[1]):
+                a, b = int(off[i, j, 0]), int(off[i, j, 1])
+                if enc["attention_mask"][i, j] and b > a and any(a < e0 and b > s0 for s0, e0 in spans):
+                    mask[i, j] = 1
+        out["loss_mask"] = mask
         return out
     if loss_on != "response":
         raise ValueError(f"unknown loss_on {loss_on!r}")

@@ -3402,3 +3402,98 @@ Smoke (CPU; Qwen3-0.6B generator on 8 answers; a 1-epoch adapter on 48
 texts; 13 pairs; a pipeline test, not a result): the corpus keeps 3000
 texts (7 replaced, 1 left original for lack of rewordings), and training,
 both checks and the analysis run end to end.
+
+## E64b and E64 stage 2: blind spots of the fact-token kernel, and the fact-token posterior (designed 2026-12-18)
+
+Motivation: the goal is a posterior whose samples agree on the facts but vary in the
+rest of the wording. A null-space posterior that keeps the loss fixed only on the
+training answers' fact tokens is that object: the other answer tokens are unconstrained.
+E64 found the entity mask is the only one under which the gradient kernel compares facts
+(cos_fact 0.34 vs cos_tmpl 0.08 trained, 0.55 vs 0.11 unseen; random fails). Two open
+points: (1) a negation, or a swapped entity, keeps most of the answer's fact tokens, so the
+kernel may call it the same fact; (2) the analytic check is not a posterior.
+
+**E64b (analytic, local CPU, `fact_token_stress.py`, 135M rep 1, E0 adapter).** Per pair
+with at least one fact word in the trained answer A, edits built by rule from A alone:
+  B  TOFU paraphrase (same fact, other wording)
+  C  TOFU perturbed answer (other fact, same template; E64's control)
+  N  negation: " not" after A's first auxiliary verb (pairs already negated skipped)
+  S  swap: A's first fact phrase (adjacent fact words merged) replaced by a fact phrase of
+     the same kind (number / name) from another pair's answer
+  W  exchange: A's first two distinct fact phrases of the same kind swapped (order / roles)
+Masks: full, entity (E64), entneg (entity plus negation words, `llmproj.data.NEGATION`),
+random (as many random tokens as entity). Per mask and edit X: median cos(A,X) and the
+share of pairs with cos(A,B) > cos(A,X); also the MAP's mean NLL on each mask's tokens.
+Criteria, fixed before the result. A mask separates X from the paraphrase if
+median cos(A,B) > median cos(A,X) and the share is >= 0.5, on trained and on unseen pairs.
+A mask with a failure has a blind spot for that edit. Stage 2 runs with `entity` if it
+has no blind spot; else with `entneg` if that has none; else with whichever has fewer
+blind spots (ties: entity), and the blind spot is reported as a limitation. Stage 2 asks
+a different question (does certainty transfer to paraphrases), so a blind spot does not
+stop it.
+Smoke (12 pairs, every 25th; a pipeline test): edits built B 12, C 12, N 9, S 12, W 6.
+The first version swapped single words and broke names up ("Aires Buenos"); edits now
+work on phrases.
+
+**E64 stage 2 (`64_fact_posterior.lsf`, gpua100, 135M rep 1).** `sample_posterior.py`
+with `--loss-on entity|entneg` (new; `llmproj.data.encode_texts` sets the loss mask to the
+answer tokens that overlap a fact word, answer after "Answer:"). Everything else as E61's
+posterior A (iterative, sketch 192, 5 iterations, 8 samples, alpha at 1% tolerance); the
+tolerance is then measured on the fact-token NLL, as 1% of its mean over the texts that have
+a fact token (`sample_posterior.py` now averages over texts with a target; unchanged for
+--loss-on all). Smoke (CPU, 8 texts, 1 iteration): samples are drawn and saved. Coverage in tofuh1's corpus: 56% of the
+3000 texts have a fact token (59% with entneg), 8015 of 165858 tokens (8161 entneg), so
+the posterior is far less constrained than A. Dumps on wording4 and both own-answer sets.
+Analysis (`e64_analysis.py`): every score is read on the probe answer's fact tokens (same
+rule as the constraint), next to the all-token mean. The fact-token MAP NLL and posterior
+A's fact-token MI are the controls: if they rise as much, the gain comes from where the
+score is read, not from the posterior. Only pairs with fact tokens in all four wordings
+(274 of 511 on tofuh1). Verdict as E62 stage 2, on the fact-token MI: success Qp Ap >= 0.75
+and >= MAP NLL [fact] + 0.05 with Qo Ao >= 0.90; partial below nn_all; failure Qo Ap <= 0.65.
+Analysis test on A's own dumps relabelled as E64 (not a result for the new posterior, but
+the control's values): on those 274 pairs A's fact-token MI gives Qo Ao 0.833, Qp Ap 0.656;
+MAP NLL [fact] 0.902 / 0.715. So reading A on fact tokens alone does not transfer to
+paraphrases, and the bar for stage 2 on this subset is Qp Ap >= 0.765.
+
+### E64b result, 135M replication 1 (local CPU, 39 min; 2026-12-18)
+
+297 pairs with a fact word in the trained answer (134 trained, 163 unseen). Edits built:
+B 297, C 297, N 217, S 297, W 160. Median cos(A,X); in brackets the share of pairs with
+cos(A,B) > cos(A,X) (pass: median below cos(A,B) and share >= 0.5).
+
+| trained | B (paraphrase) | C (TOFU wrong) | N (negation) | S (swap) | W (exchange) |
+|---|---|---|---|---|---|
+| full | 0.075 | 0.001 (0.87) | 0.378 (0.05) | 0.416 (0.10) | 0.388 (0.15) |
+| entity | 0.331 | 0.006 (0.93) | 0.769 (0.23) | -0.030 (0.88) | 0.127 (0.83) |
+| entneg | 0.331 | 0.006 (0.93) | 0.403 (0.49) | -0.030 (0.88) | 0.127 (0.83) |
+| random | 0.006 | -0.009 (0.69) | 0.005 (0.49) | 0.012 (0.48) | 0.029 (0.42) |
+
+| unseen | B | C | N | S | W |
+|---|---|---|---|---|---|
+| full | 0.274 | 0.138 (0.88) | 0.697 (0.05) | 0.687 (0.13) | 0.696 (0.08) |
+| entity | 0.499 | 0.047 (0.96) | 0.825 (0.15) | 0.233 (0.75) | 0.378 (0.68) |
+| entneg | 0.498 | 0.046 (0.96) | 0.696 (0.28) | 0.233 (0.75) | 0.384 (0.67) |
+| random | 0.017 | 0.012 (0.61) | 0.050 (0.34) | 0.028 (0.46) | 0.083 (0.32) |
+
+MAP mean NLL on each mask's tokens, trained pairs (median): entity A 0.66, B 1.90,
+C 6.24, N 1.30, S 7.15, W 5.21; entneg N 3.78.
+
+- The full-token kernel fails every meaning-changing edit made by rule: a negation, a
+  swapped entity or two exchanged entities are all closer to A than its paraphrase is
+  (on 85-95% of pairs). This is the lexical kernel of E60 in its sharpest form.
+- The entity mask fixes swaps and exchanges: a swapped entity gives cos -0.03 against
+  0.33 for the paraphrase (trained; 88% of pairs), an exchange 0.13 (83%). Unseen pairs
+  pass too (0.75, 0.68). So it compares which entities, and in which positions.
+- Negation is a blind spot, as expected: the entity-token gradient of "was not born in
+  1988" is closer to A (0.77) than the paraphrase is (0.33). Adding negation words to the
+  mask (entneg) halves it (0.40) but does not close it (49% of trained pairs, 28% unseen).
+  The MAP shows the same blindness: its NLL on N's entity tokens (1.30) is closer to A's
+  (0.66) than a paraphrase's is (1.90). The model itself barely conditions the facts on
+  the negation, so no token mask of its loss will see it.
+- Random tokens separate C at 0.69/0.61 only because all its cosines are ~0 (noise).
+- Verdict by the fixed rule: both masks have a blind spot on N (trained and unseen), so
+  equal counts, tie -> stage 2 runs with `entity`. entneg is better on N and equal
+  elsewhere; it is the optional second run (`KIND=entneg`).
+- For the report: negation is the known limit of fact-token constraints (and of the
+  model), and the fact-token kernel is the first one in E60-E64 that tells "same fact,
+  other words" from "same words, other fact".

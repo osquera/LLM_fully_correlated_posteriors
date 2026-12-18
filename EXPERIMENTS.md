@@ -3087,3 +3087,69 @@ reach the job. Three jobs ran without their variables:
 The fix: the 360M band is now the default in `61_semantic_posterior.lsf`, and
 the submit examples use `bsub -env "all, VAR=x"`. E62 stage 2 was resubmitted
 that way (30823038).
+
+## E64 Fact-token loss: is the kernel semantic if only the fact-carrying tokens are constrained? (designed 2026-12-18)
+
+Idea: the null-space posterior can keep any function F(theta) fixed, not only
+the loss on every token. Its kernel is then grad F(x)^T M grad F(x'). E60's
+kernel is lexical because g = delta_out (x) h, and the error term at each
+answer token carries that token's identity. Most of an answer's tokens are
+wording. If F is the loss on the fact-carrying tokens only (names, titles,
+places, dates: the words without synonyms), the token-identity part of g
+comes from the fact itself. A trained answer and its paraphrase contain the
+same fact tokens, while a wrong fact has different ones there. The context
+part h still differs between wordings, so this has to be measured.
+
+Analytic, like E60: no posterior, gradients on the MAP only.
+`fact_token_check.py`, 135M rep 1, E0 adapter, E60's 511 pairs, all under
+the original question. Per pair: A trained answer, B TOFU paraphrase
+(cand 0), C TOFU perturbed answer (cand 1). The masks are chosen from the
+answer and question alone, so each can be applied to any answer at test
+time:
+  full        every answer token (exact E60 reproduction: 0.046 / 0.557 trained)
+  surprisal   the top 25% of the answer's tokens by NLL under the base model
+              (adapter off): what language alone does not predict. General,
+              model-intrinsic.
+  entity      tokens of words that are capitalised but not at a sentence
+              start, or contain a digit, and are not in the question.
+              Interpretable and rule-based; it fails when a fact has no named
+              entity (themes, descriptions).
+  complement  answer tokens outside the surprisal mask (wording control)
+  random      as many random tokens as the surprisal mask (sparsity control)
+g is the gradient of the mean NLL over the masked tokens.
+- cos_fact = cos(g_A, g_B) and cos_tmpl = cos(g_B, g_C): medians and the
+  share of pairs with cos_fact > cos_tmpl, on trained and unseen pairs.
+- The script reports mask sizes, the share of answers with no entity, and
+  the share of surprisal tokens that fall on entities.
+
+How a mask is made in general (deployment): the surprisal rule needs only the
+base model. The entity rule needs only the text, and an NER tagger is the
+general version of it. A mask learned from paraphrases (the tokens that
+survive rewording, E63's data) is the oracle version, and is not tested here.
+
+Criteria, fixed after the CPU smoke test and before any real result. Each of
+the two masks gets its own verdict, computed on the pairs where that mask
+is non-empty in all three answers, against full and random on the same
+pairs:
+- ADVANCE: on both trained and unseen pairs, median cos_fact > median
+  cos_tmpl and cos_fact > cos_tmpl in >= 50% of pairs, and random does not
+  pass the same test.
+- NO CONCLUSION: the mask passes, but random passes too (sparsity explains
+  it).
+- PARTIAL: the gap (cos_tmpl - cos_fact) is at most half of full's on both
+  sets, but does not flip.
+- FAIL: otherwise.
+Stage 2, for a mask that advances: a null-space posterior on the masked
+token losses (`sample_posterior.py` with a token-loss mask). It is scored by
+token MI on the masked tokens, with E62's stage-2 bars on wording4 and the
+model's own answers. For the entity mask, the share of answers it covers
+limits what it can claim. The smoke test showed 37% of answers have no
+entity.
+
+Smoke (CPU, the tiny adapter trained on other text, so mostly the base
+model; 21 pairs; a pipeline test, not a result): 40 s. Full 0.28 / 0.65
+(trained), surprisal 0.27 / 0.60, entity 0.75 / 0.37 (n = 4 / 7 pairs),
+random 0.01 / 0.10. Only 10% of the surprisal tokens fall on entities.
+Seeing this is why the entity mask became a second primary mask, not an
+extra. The full run takes about 15 min on CPU and needs the E0 adapter
+locally (checkpoints/tofuh1_ep3_lora).
